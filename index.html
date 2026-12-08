@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night Shift Tickets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful arcade energy on a calm, legible console. IDEA: a help desk night shift; every card is a ticket, and a server rack lights up as you master cards.
+   PICTURE: the rack itself, 9 units (one per topic) with a light per card, colored by memory strength. COLOUR and TYPE: ice ground, deep ink, hot pink accent; Space Grotesk + Inter.
+   LAYOUT: rack left, console/ticket right; stacks under 860px with the ticket first while playing. */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e4f4fa);--soft:light-dark(#3d5a66,#9fc2cf);--panel:light-dark(#ffffff,#0c3141);--line:light-dark(#b9dbe7,#1d4a5c);--pink:#ff2e7e;--pinkbg:light-dark(#ffe3ee,#4a1029);--pinkink:light-dark(#b0084a,#ff9cc2);--ok:light-dark(#0f7a52,#5fe0a8);--okbg:light-dark(#dcf6ea,#0f3d30);--rack:light-dark(#06222e,#021219);--b0:light-dark(#2a4754,#1c3a47);--b1:#ff2e7e;--b2:#ff8db6;--b3:#7cc8e6;--b4:#2f9fd6;--b5:#c6f36b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.disp{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;line-height:1.05;text-wrap:balance;margin:0}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);padding:8px 16px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.primary{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:600}
+.muted{color:var(--soft)}.small{font-size:13px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px) 48px}
+.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px;margin-bottom:20px}
+.top h1{font-size:clamp(32px,4.4vw,48px)}
+.stats{display:flex;flex-wrap:wrap;gap:8px}
+.stat{background:var(--panel);border:1.5px solid var(--line);border-radius:12px;padding:6px 14px;text-align:right}
+.stat b{display:block;font-family:"Space Grotesk",Inter,sans-serif;font-size:20px;line-height:1.2;white-space:nowrap}
+.stat span{font-size:13px;color:var(--soft)}
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;align-items:start}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}.rackbox{order:2}}
+</style>
+<div class="wrap" id="app">
+<div class="top">
+<div><h1>Night shift tickets</h1><p class="muted" style="margin:6px 0 0">Close tickets, light up the rack. 362 cards from your Quizlet set.</p></div>
+<div class="stats"><div class="stat"><b id="sRank">Intern</b><span>rank</span></div><div class="stat"><b id="sXp">0</b><span>XP</span></div><div class="stat"><b id="sCr">0</b><span>credits</span></div><div class="stat"><b id="sStreak">0</b><span>day streak</span></div><div class="stat"><b id="sMast">0</b><span>mastered</span></div></div>
+</div>
+<div class="main" id="main">
+
+<style>
+.rackbox{background:var(--rack);border-radius:18px;padding:16px 14px 12px;color:#dff1f7;border:2px solid light-dark(#06222e,#1d4a5c)}
+.rk{display:block;width:100%;text-align:left;background:#0b2f3e;border:1.5px solid #164557;border-radius:8px;padding:8px 10px;margin:0 0 8px;color:#dff1f7;min-height:0}
+.rk.off{opacity:.42}
+.rk .hd{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:6px}
+.rk .hd span:last-child{color:#9fc2cf;white-space:nowrap}
+.leds{display:flex;flex-wrap:wrap;gap:3px}
+.led{width:8px;height:8px;border-radius:2px;background:var(--b0)}
+.led.l1{background:var(--b1)}.led.l2{background:var(--b2)}.led.l3{background:var(--b3)}.led.l4{background:var(--b4)}.led.l5{background:var(--b5);box-shadow:0 0 6px var(--b5)}
+.led.pulse{animation:pl .9s ease-out 2}@keyframes pl{50%{transform:scale(1.9)}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:#9fc2cf;margin-top:6px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:0}
+</style>
+<section class="rackbox" id="rackbox" aria-label="Server rack showing your progress by topic">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px"><span class="disp" style="font-size:17px" id="dcname">Server closet</span><span class="small" style="color:#9fc2cf">Tap units to mix topics, anytime</span></div>
+<div id="dcbar"></div><div id="rack"></div>
+<div class="legend"><span><i style="background:var(--b0)"></i>Not started</span><span><i style="background:var(--b1)"></i>Shaky</span><span><i style="background:var(--b3)"></i>Getting it</span><span><i style="background:var(--b4)"></i>Strong</span><span><i style="background:var(--b5)"></i>Mastered</span></div>
+</section>
+
+<style>
+.panel{background:var(--panel);border:1.5px solid var(--line);border-radius:18px;padding:clamp(18px,2.4vw,28px)}
+.duegrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.dg{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px}
+.dg b{display:block;font-family:"Space Grotesk",Inter,sans-serif;font-size:clamp(24px,3vw,32px);line-height:1.1}
+.dg span{font-size:13px;color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.tog{display:flex;gap:10px;align-items:flex-start;font-size:14px;margin:12px 0 0}
+.tog input{width:20px;height:20px;margin-top:2px;accent-color:var(--pink)}
+.how{margin:18px 0 0;padding:14px 0 0;border-top:1.5px dashed var(--line);font-size:14px;color:var(--soft)}
+.how b{color:var(--ink);font-weight:600}
+.tk{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:13px}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--bg);color:var(--soft);font-size:13px;white-space:nowrap}
+.pill.hot{background:var(--pinkbg);color:var(--pinkink)}
+.meter{height:8px;border-radius:4px;background:var(--bg);overflow:hidden;margin-bottom:16px}
+.meter div{height:100%;background:var(--pink);transition:width .3s}
+.q{font-size:clamp(20px,2.4vw,26px);margin:4px 0 16px;overflow-wrap:anywhere}
+.qlab{font-size:13px;color:var(--soft);margin:0}
+.opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;margin:0 0 8px;padding:10px 14px;line-height:1.4}
+.opt kbd{flex:none;font:600 13px Inter;border:1.5px solid var(--line);border-radius:6px;padding:1px 7px;color:var(--soft)}
+.opt:hover{border-color:var(--pink)}
+.opt.right{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.opt.wrong{background:var(--pinkbg);border-color:var(--pink);color:var(--pinkink)}
+.fb{border-radius:12px;padding:12px 14px;margin:6px 0 12px;font-size:15px}
+.fb.ok{background:var(--okbg);color:var(--ok)}.fb.no{background:var(--pinkbg);color:var(--pinkink)}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+.combo{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;color:var(--pink);white-space:nowrap}
+input.txt{width:100%;font:18px ui-monospace,Menlo,Consolas,monospace;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);min-height:48px}
+.err{color:var(--pinkink);font-size:13px;min-height:20px;margin-top:4px}
+.save{font-size:13px;color:var(--soft);margin-top:14px}
+@media(max-width:520px){.duegrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dg:last-child{grid-column:1/-1}}
+</style>
+<style>
+.bets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bet{display:flex;gap:10px;align-items:flex-start;text-align:left;padding:10px 12px}
+.bet span{display:flex;flex-direction:column;line-height:1.3}.bet small{font-size:13px;color:var(--soft)}
+.bet kbd,.opt kbd{flex:none;font:600 13px Inter,sans-serif;border:1.5px solid var(--line);border-radius:6px;padding:1px 7px;color:var(--soft)}
+.bet.hi{border-color:var(--pink)}.bet:hover{border-color:var(--pink)}
+.caller{background:var(--bg);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:15px;border-inline-start:4px solid var(--pink);border-radius:0 12px 12px 0}
+.sr{background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 12px;white-space:pre-wrap;font-size:15px}
+@media(max-width:520px){.bets{grid-template-columns:minmax(0,1fr)}}
+</style>
+<style>
+.hot{border-color:var(--pink);color:var(--pinkink);font-weight:600}
+.dcrow{display:flex;gap:10px;align-items:center;font-size:13px;color:#9fc2cf;margin:0 0 6px}
+.racks{display:flex;gap:3px;flex:none}.racks i{display:block;width:10px;height:16px;border-radius:2px;background:#164557;border:1px solid var(--b4)}
+.dcm{height:4px;background:#0b2f3e;border-radius:2px;margin:0 0 12px;overflow:hidden}.dcm div{height:100%;background:var(--b5)}
+.lifes{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.lf{min-height:40px;padding:6px 12px;font-size:14px;font-weight:600}.lf span{display:inline-block;min-width:22px;margin-left:4px;padding:0 6px;border-radius:999px;background:var(--bg);font-size:12px}
+.lf[aria-disabled=true]{opacity:.45}
+.opt.gone{opacity:.28;text-decoration:line-through;pointer-events:none}
+.lives{display:inline-flex;gap:4px;vertical-align:middle}.lives i{width:12px;height:12px;border-radius:3px;background:var(--pink)}
+.tw div{transition:none;background:var(--ok)}.tw div.low{background:var(--pink)}
+.ocb{display:inline-block;padding:2px 10px;border-radius:999px;background:var(--pink);color:#fff;font-weight:700;font-size:12px;white-space:nowrap;animation:ocp 1s ease-in-out infinite}
+@keyframes ocp{50%{transform:scale(1.07)}}
+body.oc .panel{border-color:var(--pink);box-shadow:0 0 0 4px var(--pinkbg)}
+body.oc .rackbox{border-color:var(--pink);box-shadow:0 0 22px -4px var(--pink)}
+body.oc .led.l5,body.oc .led.l4{animation:blink .6s steps(2) infinite}@keyframes blink{50%{opacity:.4}}
+.crate{border:2px dashed var(--pink);background:var(--pinkbg);color:var(--pinkink);border-radius:12px;padding:10px 14px;margin:0 0 12px;animation:pop .35s ease-out}
+@keyframes pop{0%{transform:scale(.9);opacity:0}100%{transform:none;opacity:1}}
+.shopi{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1.5px solid var(--line)}
+.shopi button{flex:none;white-space:nowrap}
+.skins{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.skin{border:1.5px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.skin.on{border-color:var(--pink)}.skin .sw{display:flex;gap:4px;background:#06222e;border-radius:6px;padding:6px}.skin .sw i{width:14px;height:14px;border-radius:3px}
+#fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
+.cf{position:absolute;top:58%;width:8px;height:12px;border-radius:2px;animation:cf 1.1s cubic-bezier(.2,.7,.4,1) forwards}
+@keyframes cf{to{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:0}}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:60;width:min(92vw,440px)}
+.tst{background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;font-weight:600;animation:pop .25s ease-out}
+</style>
+<section class="panel" id="panel" aria-live="polite"><p class="muted">Loading your progress…</p></section>
+</div>
+</div>
+
+<style>
+.selrow{margin:0 0 12px}
+.tsel{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--soft)}
+.tsel select{flex:1;max-width:360px;min-height:44px;font:16px Inter,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:8px 10px}
+.tsel select:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+</style>
+<style>
+.dd{position:relative;flex:1;max-width:380px}
+.ddb{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--bg);font-size:16px;color:var(--ink);text-align:left}
+.ddb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ddp{position:absolute;left:0;top:calc(100% + 6px);z-index:40;width:min(92vw,380px);background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:8px;box-shadow:0 14px 40px -12px rgba(6,34,46,.45)}
+.ddr{display:flex;align-items:center;gap:6px}
+.ddi{flex:1;display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 8px;border-radius:8px;cursor:pointer;color:var(--ink);font-size:15px}
+.ddi:hover{background:var(--bg)}.ddi input{width:20px;height:20px;flex:none;accent-color:var(--pink)}
+.ddi span{flex:1}.ddi small{color:var(--soft);font-size:13px}
+.ddall{border-bottom:1.5px solid var(--line);border-radius:8px 8px 0 0;font-weight:600;margin-bottom:4px}
+.ddo{min-height:36px;padding:4px 10px;font-size:13px;color:var(--soft)}
+.ddp .row{padding:4px 8px 4px}.ddp .err{padding:0 8px}
+.tsel{position:relative}
+@media(max-width:600px){.dd{position:static}.ddp{width:100%}}
+</style>
+<style>
+.ex{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 12px}
+.exg,.exc{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.exk{font-size:20px;font-weight:700;color:var(--pinkink)}
+.tiles{display:flex;gap:6px}.tile{flex:1;display:flex;flex-direction:column;align-items:center;border-radius:8px;padding:6px 0;background:var(--bg);color:var(--soft)}
+.tile b{font:700 20px ui-monospace,Menlo,Consolas,monospace}.tile small{font-size:12px}
+.tile.on{background:var(--okbg);color:var(--ok)}
+.bigans{font-size:clamp(26px,4vw,36px);font-weight:700;letter-spacing:.12em;margin:4px 0 14px;color:var(--ink)}
+.dots{display:inline-flex;gap:5px;flex-wrap:wrap}.dots i{width:12px;height:12px;border-radius:50%;background:var(--bg);border:1.5px solid var(--line)}
+.dots i.p{background:var(--pinkbg);border-color:var(--pink)}.dots i.c{background:var(--ok);border-color:var(--ok)}
+.pill.okp{background:var(--okbg);color:var(--ok)}
+</style>
+<style>
+.selrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px}
+.selrow .tsel{flex:1 1 260px}
+.tt{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--soft);cursor:pointer;min-height:44px;white-space:nowrap}
+.tt input{position:absolute;opacity:0;width:1px;height:1px}
+.tsw{width:40px;height:24px;border-radius:999px;background:var(--line);position:relative;transition:background .15s;flex:none}
+.tsw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+.tt input:checked+.tsw{background:var(--pink)}.tt input:checked+.tsw::after{transform:translateX(16px)}
+.tt input:focus-visible+.tsw{outline:3px solid var(--pink);outline-offset:2px}
+</style>
+<div id="fx" aria-hidden="true"></div><div id="toast" aria-live="polite"></div>
+<script>
+{
+const TOPICS=["Linux permissions and chmod", "Linux commands", "Windows commands and tools", "Troubleshooting scenarios", "OSI and TCP-IP models", "Networking, IP addressing, DNS and DHCP", "Common ports", "Files, Microsoft 365 and Windows terms", "Hardware and security basics"];
+const CARDS=[[0, "chmod", "Linux command that changes a file's permissions (who can read, write, or execute it)"], [0, "chown", "Linux command that changes a file's owner and group, e.g. chown alice:devs file"], [0, "chgrp", "Linux command that changes only a file's group"], [0, "The three permission audiences", "Owner (u), group (g), others (o). The letter a means all three"], [0, "r (read)", "Permission to open and view a file, or list the names in a directory"], [0, "w (write)", "Permission to change a file, or create and delete files inside a directory"], [0, "x (execute)", "Permission to run a file as a program, or enter (cd into) a directory"], [0, "Octal value of read", "4"], [0, "Octal value of write", "2"], [0, "Octal value of execute", "1"], [0, "How to build a chmod digit", "Add the values that are on: read 4 + write 2 + execute 1. One digit each for owner, group, others"], [0, "Order of the 3 digits in chmod 754", "Owner, then group, then others (u g o)"], [0, "Octal 7", "rwx (4+2+1): read, write, and execute"], [0, "Octal 6", "rw- (4+2): read and write"], [0, "Octal 5", "r-x (4+1): read and execute"], [0, "Octal 4", "r-- : read only"], [0, "Octal 0", "--- : no permissions"], [0, "Shortcut for spotting execute in a chmod digit", "If the digit is odd (7, 5, 3, 1), execute is on"], [0, "chmod 644", "rw-r--r-- : owner reads and writes, everyone else reads. Normal for regular files"], [0, "chmod 755", "rwxr-xr-x : owner has full access, everyone else reads and executes. Normal for scripts and directories"], [0, "chmod 600", "rw------- : only the owner can read and write. Used for SSH private keys"], [0, "chmod 700", "rwx------ : only the owner can do anything. Private scripts or folders"], [0, "chmod 750", "rwxr-x--- : owner full, group read and execute, others nothing"], [0, "chmod 640", "rw-r----- : owner reads and writes, group reads, others nothing"], [0, "chmod 777", "rwxrwxrwx : everyone can do everything. A security red flag"], [0, "Why chmod 777 is dangerous", "Any user on the system can change, replace, or delete the file. Fix ownership or group instead"], [0, "chmod u+x file", "Adds execute permission for the owner only"], [0, "chmod go-w file", "Removes write permission from the group and others"], [0, "chmod a+r file", "Gives read permission to everyone (owner, group, others)"], [0, "chmod o= file", "Removes all permissions from others"], [0, "Symbolic chmod operators", "+ adds a permission, - removes it, = sets it exactly"], [0, "chmod -R", "Applies the permission change recursively to a folder and everything inside it"], [0, "ls -l", "Lists files in long format, showing permissions, owner, group, size, and date"], [0, "First character in ls -l output", "The file type: - regular file, d directory, l symbolic link"], [0, "Read this: -rw-r--r--", "Regular file. Owner rw, group r, others r (644)"], [0, "Read this: drwxr-xr-x", "Directory. Owner rwx, group r-x, others r-x (755)"], [0, "Read this: -rwx------", "Regular file. Only the owner can read, write, and execute (700)"], [0, "r on a directory without x", "You can list the file names but can't enter the folder or open files in it"], [0, "umask", "Sets the default permissions removed from new files and folders. umask 022 gives new files 644 and folders 755"], [0, "setuid (SUID)", "Special bit (4000) that makes a program run as its file owner, e.g. passwd runs as root. Shows as s in the owner's x spot"], [0, "setgid (SGID)", "Special bit (2000). On a directory, new files inherit the directory's group. Shows as s in the group's x spot"], [0, "Sticky bit", "Special bit (1000) on a directory so users can delete only their own files. Used on /tmp. Shows as t at the end"], [0, "\"Permission denied\" running ./script.sh", "The script is missing execute permission. Fix with chmod u+x script.sh (or chmod 755)"], [0, "SSH says \"UNPROTECTED PRIVATE KEY FILE\"", "The key's permissions are too open. Fix with chmod 600 on the key file"], [1, "pwd", "Print working directory: shows the folder you are in"], [1, "ls", "Lists files in the current directory. ls -la shows hidden files and details"], [1, "cd", "Change directory. cd .. goes up one level, cd ~ goes home"], [1, "mkdir", "Make a new directory. mkdir -p creates parent folders too"], [1, "rmdir", "Removes an empty directory"], [1, "rm", "Removes files. rm -r removes folders recursively. There is no recycle bin"], [1, "cp", "Copies files. cp -r copies folders"], [1, "mv", "Moves or renames files and folders"], [1, "touch", "Creates an empty file or updates a file's timestamp"], [1, "cat", "Prints a file's whole contents to the screen"], [1, "less", "Views a file one screen at a time. q to quit, / to search"], [1, "head", "Shows the first lines of a file (10 by default). head -n 20 for 20 lines"], [1, "tail", "Shows the last lines of a file (10 by default)"], [1, "tail -f", "Follows a file and prints new lines as they are written. Used to watch logs live"], [1, "grep", "Searches text for a pattern. grep -i ignores case, grep -r searches folders"], [1, "find", "Searches for files by name, size, date, etc. e.g. find / -name \"file.txt\""], [1, "locate", "Finds files quickly using a prebuilt database (update it with updatedb)"], [1, "which", "Shows the full path of a command, e.g. which python"], [1, "man", "Opens the manual page for a command, e.g. man chmod"], [1, "echo", "Prints text, or a variable such as echo $PATH"], [1, "nano", "A simple terminal text editor. Ctrl+O saves, Ctrl+X exits"], [1, "vi / vim", "A powerful terminal text editor. i to insert, Esc then :wq to save and quit, :q! to quit without saving"], [1, "sudo", "Runs one command with root (administrator) privileges"], [1, "su", "Switches to another user account, root by default"], [1, "whoami (Linux)", "Shows which user you are logged in as"], [1, "passwd", "Changes a user's password"], [1, "useradd / adduser", "Creates a new user account"], [1, "usermod -aG group user", "Adds a user to a group without removing their other groups"], [1, "id", "Shows a user's UID, GID, and group memberships"], [1, "ps aux", "Lists all running processes"], [1, "top / htop", "Live view of processes, CPU, and memory usage"], [1, "kill", "Sends a signal to stop a process by its PID. kill -9 forces it"], [1, "killall / pkill", "Stops processes by name instead of PID"], [1, "df -h", "Shows free and used space on each mounted filesystem, in readable sizes"], [1, "du -sh", "Shows the total size of a folder in readable form"], [1, "free -h", "Shows RAM and swap usage"], [1, "lsblk", "Lists disks and partitions"], [1, "mount / umount", "Attaches or detaches a filesystem to a folder"], [1, "uname -a", "Shows kernel version and system information"], [1, "uptime", "Shows how long the system has been running and the load average"], [1, "history", "Shows previously run commands"], [1, "ip a (ip addr)", "Shows network interfaces and IP addresses (replaces ifconfig)"], [1, "ifconfig", "Older command to show and configure network interfaces"], [1, "ping (Linux)", "Tests whether a host is reachable and measures response time"], [1, "traceroute", "Shows each router hop on the path to a destination (Windows: tracert)"], [1, "dig / nslookup", "Queries DNS to look up the records for a domain name"], [1, "ss / netstat", "Shows network connections and listening ports. ss -tulpn is common"], [1, "curl / wget", "Downloads files or makes web requests from the command line"], [1, "ssh", "Securely connects to a remote computer's shell. Uses port 22"], [1, "scp", "Securely copies files to or from a remote computer over SSH"], [1, "tar", "Bundles files into an archive. tar -czvf creates a .tar.gz, tar -xzvf extracts it"], [1, "systemctl", "Manages services on systemd systems: start, stop, restart, status, enable"], [1, "journalctl", "Reads the systemd logs. journalctl -u servicename for one service"], [1, "apt / dnf / yum", "Package managers to install software (apt on Debian/Ubuntu, dnf/yum on Red Hat/Fedora)"], [1, "| (pipe)", "Sends one command's output into another, e.g. ps aux | grep nginx"], [1, "> and >>", "> writes output to a file (overwrites); >> appends to the end"], [1, "/etc", "Linux folder that holds system configuration files"], [1, "/var/log", "Linux folder where most log files are kept"], [1, "/home", "Linux folder holding each user's personal folder"], [1, "/root", "The root user's home folder"], [1, "/tmp", "Folder for temporary files, often cleared on reboot"], [1, "Root user", "The all-powerful administrator account on Linux (UID 0)"], [2, "ipconfig", "Shows the PC's IP address, subnet mask, and default gateway"], [2, "ipconfig /all", "Shows full network details, including MAC address, DNS servers, and DHCP info"], [2, "ipconfig /release", "Gives up the current DHCP-assigned IP address"], [2, "ipconfig /renew", "Requests a new IP address from the DHCP server"], [2, "ipconfig /flushdns", "Clears the local DNS cache so names are looked up fresh"], [2, "ipconfig /displaydns", "Shows what is in the local DNS cache"], [2, "ping (Windows)", "Tests if a host is reachable. ping -t keeps going until Ctrl+C"], [2, "tracert", "Shows each router hop on the way to a destination"], [2, "pathping", "Combines ping and tracert to show packet loss at each hop"], [2, "nslookup", "Looks up DNS records for a name to check if DNS is working"], [2, "netstat -ano", "Shows active connections, listening ports, and the process ID using each"], [2, "arp -a", "Shows the ARP cache: IP addresses mapped to MAC addresses on the local network"], [2, "getmac", "Shows the MAC addresses of the PC's network adapters"], [2, "netsh", "Command-line tool to configure networking, firewall, and Wi-Fi settings"], [2, "sfc /scannow", "System File Checker: scans protected Windows system files and repairs corrupted ones. Needs admin"], [2, "DISM /Online /Cleanup-Image /RestoreHealth", "Repairs the Windows component store. Run it when sfc can't fix files, then run sfc again"], [2, "chkdsk /f", "Checks a disk for file system errors and fixes them. /r also finds bad sectors"], [2, "gpupdate /force", "Re-applies all Group Policy settings right away"], [2, "gpresult /r", "Shows which Group Policies are applied to the user and computer"], [2, "whoami (Windows)", "Shows the current logged-in user (and domain)"], [2, "hostname", "Shows the computer's name"], [2, "systeminfo", "Shows OS version, install date, uptime, RAM, and patches"], [2, "tasklist", "Lists running processes from the command line"], [2, "taskkill /PID 1234 /F", "Force-ends a process by its ID. /IM name.exe ends it by name"], [2, "shutdown /r /t 0", "Restarts the computer immediately. /s shuts it down"], [2, "net user", "Lists or manages local user accounts. net user name /domain for domain accounts"], [2, "net use", "Maps or disconnects network drives, e.g. net use Z: \\\\server\\share"], [2, "robocopy", "Robust file copy tool that can resume, mirror folders, and keep permissions"], [2, "diskpart", "Command-line tool to manage disks, partitions, and volumes. Use with care"], [2, "bcdedit", "Views and edits the Windows boot configuration"], [2, "cipher /w", "Wipes deleted data from free space on a drive"], [2, "winver", "Shows the exact Windows version and build"], [2, "msinfo32", "System Information: detailed hardware and software summary"], [2, "Task Manager (Ctrl+Shift+Esc)", "Shows running apps, CPU, memory, disk use, startup apps, and lets you end tasks"], [2, "Event Viewer (eventvwr.msc)", "Shows Windows logs (System, Application, Security). First stop for crashes and errors"], [2, "Device Manager (devmgmt.msc)", "Shows hardware devices and drivers. Yellow ! means a driver problem"], [2, "Disk Management (diskmgmt.msc)", "GUI to view, partition, format, and assign letters to disks"], [2, "Services (services.msc)", "Starts, stops, and sets startup type for Windows services"], [2, "Computer Management (compmgmt.msc)", "One console holding Event Viewer, Device Manager, Disk Management, users, and services"], [2, "Registry Editor (regedit)", "Edits the Windows registry, the database of system and app settings. Back it up first"], [2, "System Configuration (msconfig)", "Sets boot options like Safe Mode and manages startup services"], [2, "Group Policy Editor (gpedit.msc)", "Edits local Group Policy settings. Not in Windows Home editions"], [2, "Resource Monitor (resmon)", "Detailed live view of CPU, memory, disk, and network use per process"], [2, "Performance Monitor (perfmon)", "Tracks system performance counters over time"], [2, "Remote Desktop (mstsc)", "Connects to another Windows PC's desktop. Uses port 3389"], [2, "Control Panel (control)", "Classic Windows settings window"], [2, "Active Directory Users and Computers (dsa.msc)", "Tool to manage domain users, groups, computers, and password resets"], [2, "Safe Mode", "Starts Windows with only basic drivers and services. Used to troubleshoot crashes, malware, and bad drivers"], [2, "System Restore", "Rolls system files and settings back to an earlier restore point without touching personal files"], [2, "Windows Recovery Environment (WinRE)", "Repair menu with Startup Repair, System Restore, Safe Mode, and Command Prompt"], [2, "Run as administrator", "Opens a program with elevated rights. Needed for sfc, DISM, and many system changes"], [3, "The CompTIA troubleshooting steps", "1 Identify the problem. 2 Theorize a probable cause. 3 Test the theory. 4 Plan and implement a fix. 5 Verify it works and prevent recurrence. 6 Document everything"], [3, "First question to ask a user with a problem", "What changed? (new software, updates, moves, password changes)"], [3, "PC has an IP of 169.254.x.x", "APIPA: it couldn't reach a DHCP server. Check cable or Wi-Fi, then ipconfig /release and /renew"], [3, "Can ping 8.8.8.8 but can't open websites by name", "DNS problem. Check DNS settings, run ipconfig /flushdns, test with nslookup"], [3, "One PC goes to a website's old IP after it moved", "Stale DNS cache. Run ipconfig /flushdns"], [3, "Can reach local devices but not the internet", "Check the default gateway, router, and ISP connection"], [3, "No network at all and the adapter shows a red X", "Physical problem: check the cable, port, link lights, or whether Wi-Fi is turned off"], [3, "Two devices show an \"IP address conflict\"", "Two devices have the same IP. Fix the static IP or check the DHCP scope"], [3, "Windows crashed with corrupt system file errors", "Run DISM /RestoreHealth, then sfc /scannow from an admin prompt"], [3, "Blue screen (BSOD) after installing a driver", "Boot into Safe Mode and roll back or uninstall the driver in Device Manager"], [3, "Finding out why a PC crashed", "Check Event Viewer System logs and note the BSOD stop code"], [3, "PC is very slow", "Check Task Manager for high CPU, memory, or disk use, check startup apps, scan for malware, check free disk space"], [3, "PC is slow and the disk is at 100% in Task Manager", "Look for the process using it, check for a failing drive or a full disk, consider an SSD upgrade"], [3, "Outlook keeps crashing or won't open", "Start it in safe mode (outlook.exe /safe), disable add-ins, repair the Office install, or rebuild the .ost"], [3, "Outlook mailbox is corrupted (Exchange/M365)", "Close Outlook, rename the .ost file, reopen Outlook so it re-downloads from the server"], [3, "Outlook says the mailbox is full", "Archive or delete old mail, empty Deleted Items, or move old mail to a .pst archive"], [3, "User can't log in, account locked out", "Unlock the account in Active Directory and check for a device still using an old password"], [3, "User forgot their password", "Verify their identity first, then reset it in AD or M365 and set \"change at next logon\""], [3, "Group Policy change isn't showing on a PC", "Run gpupdate /force, then gpresult /r to confirm the policy applied"], [3, "Printer shows offline or jobs are stuck", "Check power and network, then restart the Print Spooler service and clear the queue"], [3, "Mapped network drive is missing", "Check network connection and permissions, then remap it with net use or File Explorer"], [3, "Device in Device Manager has a yellow !", "Driver problem. Update, roll back, or reinstall the driver"], [3, "New hardware not detected", "Check connections and power, check Device Manager, install the correct driver"], [3, "\"No boot device found\"", "Check BIOS/UEFI boot order and drive connection. The drive may have failed"], [3, "Computer beeps and won't start (POST fails)", "Hardware fault. Look up the beep code. Often RAM, GPU, or motherboard"], [3, "PC randomly shuts off", "Often overheating or a failing power supply. Check fans, dust, and temperatures"], [3, "Website shows a certificate error", "Check the PC's date and time first, then whether the site's certificate expired"], [3, "User clicked a phishing link", "Disconnect from the network, change the password, scan for malware, and report it to security"], [3, "Linux server says \"No space left on device\"", "Run df -h to find the full filesystem, then du -sh on folders to find what is filling it"], [3, "Linux service won't start", "Check systemctl status servicename and the logs with journalctl -u servicename"], [3, "Escalation", "Passing a ticket to a higher support tier when it is beyond your access or skill. Document what you tried first"], [4, "OSI model", "A 7-layer reference model that describes how data moves across a network"], [4, "OSI layers 1 to 7", "Physical, Data Link, Network, Transport, Session, Presentation, Application"], [4, "Mnemonic for OSI layers 1 to 7", "Please Do Not Throw Sausage Pizza Away"], [4, "Mnemonic for OSI layers 7 to 1", "All People Seem To Need Data Processing"], [4, "Layer 1: Physical", "Cables, signals, connectors, hubs, and repeaters. Unit of data: bits"], [4, "Layer 2: Data Link", "MAC addresses, switches, and frames. Handles delivery on the local network"], [4, "Layer 3: Network", "IP addresses, routers, and packets. Handles routing between networks"], [4, "Layer 4: Transport", "TCP and UDP, port numbers, and segments. End-to-end delivery and reliability"], [4, "Layer 5: Session", "Opens, manages, and closes sessions between applications"], [4, "Layer 6: Presentation", "Formats, encrypts, and compresses data (e.g. SSL/TLS encryption, JPEG, ASCII)"], [4, "Layer 7: Application", "Network services that apps use: HTTP, DNS, SMTP, FTP"], [4, "Which OSI layer is a hub?", "Layer 1, Physical"], [4, "Which OSI layer is a switch?", "Layer 2, Data Link (uses MAC addresses)"], [4, "Which OSI layer is a router?", "Layer 3, Network (uses IP addresses)"], [4, "Which OSI layer are TCP and UDP?", "Layer 4, Transport"], [4, "Which OSI layer is a firewall that filters by port?", "Layer 4, Transport (by IP alone it is Layer 3)"], [4, "Data unit at each layer (1 to 4)", "Bits (1), frames (2), packets (3), segments (4)"], [4, "Encapsulation", "Each layer adds its own header as data moves down the stack before sending"], [4, "TCP/IP model layers", "Network Access (Link), Internet, Transport, Application. 4 layers"], [4, "TCP", "Connection-oriented and reliable. Guarantees delivery and order. Used for web, email, file transfer"], [4, "UDP", "Connectionless and fast, with no delivery guarantee. Used for streaming, VoIP, gaming, DNS"], [4, "TCP three-way handshake", "SYN, SYN-ACK, ACK. How TCP opens a connection"], [4, "MAC address", "A 48-bit hardware address burned into a network card, e.g. 00:1A:2B:3C:4D:5E. Layer 2"], [4, "ARP", "Address Resolution Protocol: finds the MAC address that belongs to an IP address on the local network"], [5, "IP address", "A logical address that identifies a device on a network. Layer 3"], [5, "IPv4", "32-bit address written as 4 numbers from 0 to 255, e.g. 192.168.1.10"], [5, "IPv6", "128-bit address written in hexadecimal, e.g. 2001:db8::1"], [5, "Subnet mask", "Shows which part of an IP address is the network and which is the host, e.g. 255.255.255.0"], [5, "CIDR /24", "Same as subnet mask 255.255.255.0. 254 usable host addresses"], [5, "Default gateway", "The router address a device sends traffic to when the destination is on another network"], [5, "Private IPv4 ranges", "10.0.0.0/8, 172.16.0.0 to 172.31.255.255 (172.16.0.0/12), and 192.168.0.0/16. Not routed on the internet"], [5, "Loopback address", "127.0.0.1 (IPv6 ::1). Points back to the same computer"], [5, "APIPA", "Automatic Private IP Addressing: 169.254.x.x, self-assigned when no DHCP server answers"], [5, "NAT", "Network Address Translation: lets many private IPs share one public IP through the router"], [5, "DHCP", "Automatically gives devices an IP address, subnet mask, gateway, and DNS servers"], [5, "DHCP process (DORA)", "Discover, Offer, Request, Acknowledge"], [5, "DHCP lease", "How long a device can keep its assigned IP before it must renew"], [5, "DHCP reservation", "Makes the DHCP server always give the same IP to a specific MAC address"], [5, "Static IP", "An IP address set manually that does not change. Used for servers and printers"], [5, "DNS", "Domain Name System: translates names like google.com into IP addresses"], [5, "DNS A record", "Maps a hostname to an IPv4 address"], [5, "DNS AAAA record", "Maps a hostname to an IPv6 address"], [5, "DNS CNAME record", "Makes one name an alias for another name"], [5, "DNS MX record", "Points a domain to its mail servers"], [5, "DNS TXT record", "Holds text, often used for SPF, DKIM, and domain verification"], [5, "DNS PTR record", "Reverse lookup: maps an IP address back to a name"], [5, "hosts file", "Local file that maps names to IPs before DNS is asked. Windows: C:\\Windows\\System32\\drivers\\etc\\hosts"], [5, "LAN", "Local Area Network: a network in one building or site"], [5, "WAN", "Wide Area Network: connects networks across large distances. The internet is the biggest"], [5, "VLAN", "A virtual LAN that splits one physical switch into separate logical networks"], [5, "VPN", "Encrypted tunnel over the internet to reach a private network securely"], [5, "Router", "Connects different networks and forwards packets by IP address"], [5, "Switch", "Connects devices on the same network and forwards frames by MAC address"], [5, "Access point (WAP)", "Lets wireless devices join a wired network"], [5, "Firewall", "Allows or blocks traffic based on rules (IP, port, protocol)"], [5, "Proxy server", "Makes web requests on behalf of clients. Used for filtering and caching"], [5, "Bandwidth vs latency", "Bandwidth is how much data can move per second. Latency is how long it takes to arrive"], [5, "Cat5e / Cat6 cable", "Twisted-pair Ethernet cables. Cat5e supports 1 Gbps; Cat6 up to 10 Gbps at short distances (about 55 m)"], [5, "Maximum Ethernet copper run", "100 meters (328 feet)"], [5, "RJ45", "The connector on Ethernet cables"], [5, "RJ11", "The smaller connector on phone lines"], [5, "Fiber optic cable", "Sends data as light. Long distances, very fast, immune to electrical interference"], [5, "Wi-Fi 2.4 GHz vs 5 GHz", "2.4 GHz reaches farther but is slower and more crowded. 5 GHz is faster with shorter range"], [5, "WPA2 / WPA3", "Wi-Fi security standards. WPA3 is the newest. Avoid WEP and WPA"], [5, "SSID", "The name of a Wi-Fi network"], [6, "Port 20/21", "FTP: file transfer (21 control, 20 data). Not encrypted"], [6, "Port 22", "SSH, SFTP, and SCP: secure remote shell and file transfer"], [6, "Port 23", "Telnet: unencrypted remote shell. Avoid it"], [6, "Port 25", "SMTP: sending email between mail servers"], [6, "Port 53", "DNS: name lookups (UDP, and TCP for big replies)"], [6, "Port 67/68", "DHCP: 67 server, 68 client"], [6, "Port 80", "HTTP: unencrypted web traffic"], [6, "Port 110", "POP3: downloads email to one device"], [6, "Port 143", "IMAP: syncs email across devices"], [6, "Port 443", "HTTPS: encrypted web traffic (TLS)"], [6, "Port 445", "SMB: Windows file and printer sharing"], [6, "Port 389", "LDAP: directory lookups (Active Directory)"], [6, "Port 636", "LDAPS: LDAP over TLS"], [6, "Port 587", "SMTP submission with STARTTLS: how email clients send mail"], [6, "Port 993", "IMAPS: IMAP over TLS"], [6, "Port 995", "POP3S: POP3 over TLS"], [6, "Port 3389", "RDP: Windows Remote Desktop"], [6, "Port 161/162", "SNMP: network device monitoring (162 for traps)"], [6, "Port 88", "Kerberos: Active Directory authentication"], [6, "Port 123", "NTP: time sync"], [6, "Port 137-139", "NetBIOS: older Windows name and file sharing services"], [6, "POP3 vs IMAP", "POP3 downloads and usually deletes mail from the server. IMAP keeps mail on the server, synced across devices"], [7, ".ost file", "Offline Storage Table: Outlook's local cached copy of an Exchange or Microsoft 365 mailbox, kept in sync with the server"], [7, "Fixing a corrupt .ost", "Close Outlook, rename or delete the .ost, reopen Outlook. It rebuilds from the server"], [7, ".pst file", "Personal Storage Table: Outlook archive file stored only locally. Used for backups, archives, and POP accounts. Not on the server"], [7, ".ost vs .pst", ".ost is a disposable cache of a server mailbox. .pst is a standalone file, and if you delete it the mail is gone"], [7, "Cached Exchange Mode", "Outlook setting that keeps a local .ost copy so mail works offline and loads faster"], [7, "scanpst.exe", "Inbox Repair Tool: repairs corrupted .pst and .ost files"], [7, "Outlook safe mode", "Run outlook.exe /safe to start Outlook without add-ins"], [7, ".exe", "Windows executable program file"], [7, ".msi", "Windows Installer package used to install software"], [7, ".bat / .cmd", "Windows batch script of command-line commands"], [7, ".ps1", "PowerShell script"], [7, ".sh", "Linux shell script"], [7, ".dll", "Dynamic Link Library: shared code that programs load"], [7, ".iso", "Disk image file, e.g. a Windows installer"], [7, ".log", "Plain text log file"], [7, ".zip", "Compressed archive"], [7, ".vhd / .vhdx", "Virtual hard disk file used by Hyper-V and backups"], [7, ".inf", "Driver setup information file"], [7, "pagefile.sys", "Windows virtual memory file on disk, used when RAM is full"], [7, "hiberfil.sys", "Stores RAM contents when Windows hibernates"], [7, "Registry", "Windows database of settings. Main hives: HKEY_LOCAL_MACHINE (whole PC) and HKEY_CURRENT_USER (one user)"], [7, "User profile", "A user's folder and settings, stored in C:\\Users\\username"], [7, "C:\\Windows\\System32", "Folder holding core Windows system files and tools"], [7, "Temp folder (%temp%)", "Holds temporary files. Safe to clear when troubleshooting space or app issues"], [7, "Environment variable", "Named value the system uses, e.g. %PATH%, %USERPROFILE%, %TEMP%"], [7, "PATH variable", "List of folders Windows or Linux searches to find commands you type"], [7, "PowerShell", "Windows command shell and scripting language that works with objects. Commands are called cmdlets"], [7, "Get-Process", "PowerShell cmdlet that lists running processes"], [7, "Get-Service / Restart-Service", "PowerShell cmdlets to list services or restart one"], [7, "Test-NetConnection", "PowerShell cmdlet that tests connectivity to a host and port, e.g. Test-NetConnection server -Port 443"], [7, "Get-Help", "PowerShell cmdlet that shows help for any command"], [7, "Active Directory (AD)", "Microsoft's directory service that stores users, computers, and groups and handles domain logins"], [7, "Domain controller (DC)", "A server running Active Directory that authenticates domain logins"], [7, "Organizational Unit (OU)", "A folder in Active Directory to organize objects and apply Group Policy"], [7, "Group Policy (GPO)", "Centrally manages settings for users and computers in a domain"], [7, "Entra ID", "Microsoft's cloud identity service for Microsoft 365 (formerly Azure AD)"], [7, "Microsoft 365 admin center", "Web portal to manage M365 users, licenses, passwords, and mailboxes"], [7, "Exchange Online", "Microsoft's cloud email service in Microsoft 365"], [7, "OneDrive", "Microsoft's cloud file storage and sync for each user"], [7, "SharePoint", "Microsoft's platform for team sites and shared document libraries"], [7, "Intune", "Microsoft's tool for managing and securing devices (MDM)"], [7, "NTFS", "The main Windows file system. Supports permissions, encryption, and large files"], [7, "FAT32", "Older file system. 4 GB max file size. Works on almost anything"], [7, "exFAT", "File system for flash drives. Supports large files and works on Windows and Mac"], [7, "ext4", "The most common Linux file system"], [7, "NTFS vs share permissions", "Share permissions apply only over the network. NTFS applies locally and over the network. The most restrictive wins"], [7, "BitLocker", "Windows full-disk encryption. Keep the recovery key backed up"], [7, "Windows Update", "Delivers security patches and fixes. Many problems are fixed by updating or rolling back an update"], [7, "Driver", "Software that lets Windows talk to a piece of hardware"], [7, "BIOS / UEFI", "Firmware that starts the hardware and loads the OS. UEFI is the modern replacement for BIOS"], [7, "Secure Boot", "UEFI feature that only lets trusted, signed software load during startup"], [7, "POST", "Power-On Self-Test: hardware check run by the firmware at startup"], [7, "Ticketing system", "Tracks support requests from open to closed, e.g. ServiceNow, Jira Service Management, Zendesk"], [7, "SLA", "Service Level Agreement: the agreed time to respond to or resolve a ticket"], [7, "Knowledge base (KB)", "Library of documented fixes and how-tos for the help desk"], [8, "CPU", "The processor that runs instructions"], [8, "RAM", "Fast, temporary memory that is wiped when the power goes off"], [8, "SSD vs HDD", "SSD uses flash memory: fast, silent, no moving parts. HDD uses spinning platters: cheaper per GB, slower"], [8, "NVMe", "Very fast SSD interface that uses PCIe, usually in an M.2 slot"], [8, "SATA", "Common connection for HDDs and 2.5-inch SSDs"], [8, "PSU", "Power Supply Unit: turns wall power into power for the PC's parts"], [8, "GPU", "Graphics card or chip that drives displays"], [8, "Motherboard", "The main circuit board that connects all the parts"], [8, "CMOS battery", "Small battery that keeps BIOS settings and the clock. A dead one resets the time on every boot"], [8, "RAID 0", "Striping: fast, but no redundancy. One drive fails and all data is lost"], [8, "RAID 1", "Mirroring: two drives with identical data"], [8, "RAID 5", "Striping with parity: survives one drive failure. Needs at least 3 drives"], [8, "RAID 10", "Mirror plus stripe: fast and redundant. Needs at least 4 drives"], [8, "ESD", "Electrostatic discharge: static that can kill components. Use an anti-static wrist strap"], [8, "Phishing", "Fake emails or messages that trick people into giving up credentials or clicking malware"], [8, "Spear phishing", "Phishing aimed at a specific person or company"], [8, "Social engineering", "Manipulating people into breaking security, e.g. pretending to be IT on the phone"], [8, "Malware", "Malicious software: viruses, worms, trojans, ransomware, spyware"], [8, "Ransomware", "Malware that encrypts files and demands payment to unlock them"], [8, "Trojan", "Malware disguised as legitimate software"], [8, "Worm", "Malware that spreads by itself across networks"], [8, "MFA", "Multi-factor authentication: two or more of something you know, have, or are"], [8, "Principle of least privilege", "Give users only the access they need to do their job"], [8, "Authentication vs authorization", "Authentication proves who you are. Authorization decides what you're allowed to do"], [8, "Encryption", "Scrambles data so only someone with the key can read it"], [8, "Hashing", "One-way function that turns data into a fixed-length value. Used to store passwords and check file integrity"], [8, "Patch management", "Keeping OS and software updated to close security holes"], [8, "Backup 3-2-1 rule", "3 copies of data, on 2 types of media, with 1 copy offsite"], [8, "Full vs incremental vs differential backup", "Full copies everything. Incremental copies changes since the last backup of any kind. Differential copies changes since the last full backup"], [8, "Shoulder surfing", "Watching someone's screen or keyboard to steal information"], [8, "Tailgating", "Following an authorized person through a secure door"], [8, "Password reset safety step", "Always verify the caller's identity before resetting a password"]];
+const ESC=[
+{id:'noinet',t:'Nothing loads',c:'Priya, Accounting: "Teams says I’m offline and no websites load."',s:[
+['What do you check first?',['Run ipconfig to see what IP address the PC has','Reinstall the browser','Reset her password','Order a new laptop'],'Start with the facts. ipconfig shows whether the PC even has a valid address.'],
+['ipconfig shows 169.254.10.22. What does that tell you?',['The PC never got an address from a DHCP server','The DNS server is down','A website is blocking her','Port 443 is blocked by the firewall'],'169.254.x.x is APIPA: Windows gave itself an address because no DHCP server answered.'],
+['What do you do next?',['Check the cable or Wi-Fi, then run ipconfig /release and ipconfig /renew','Run ipconfig /flushdns','Run sfc /scannow','Reimage the PC'],'Fix the path to DHCP (cable, Wi-Fi, switch port), then ask for a fresh lease.']]},
+{id:'dns',t:'Sites won’t load by name',c:'Marcus, Sales: "Google won’t load, but my VPN connected fine."',s:[
+['You can ping 8.8.8.8 but not google.com. Most likely cause?',['A DNS problem','An unplugged cable','A DHCP failure','A dead network card'],'Reaching an IP but not a name means the connection works and name lookup doesn’t. That’s DNS.'],
+['Which tool confirms it?',['nslookup google.com','chkdsk /f','tasklist','gpupdate /force'],'nslookup asks DNS directly and shows which server answered, or that none did.'],
+['What do you fix on the PC?',['Check the DNS server settings, then run ipconfig /flushdns','Replace the network cable','Run chmod 755','Restart the Print Spooler'],'Wrong DNS servers or a stale cache are the usual culprits on the PC side.']]},
+{id:'outlook',t:'Outlook keeps crashing',c:'Dana, HR: "Outlook closes every time I open it." (Microsoft 365 mailbox)',s:[
+['What do you try first?',['Start Outlook in safe mode with outlook.exe /safe','Delete all of her .pst archives','Reinstall Windows','Reset her M365 password'],'Safe mode loads Outlook without add-ins, which quickly tells you whether an add-in is to blame.'],
+['Outlook works fine in safe mode. What next?',['Turn off add-ins one at a time in File > Options > Add-ins','Rebuild her Windows profile','Run ipconfig /renew','Replace the hard drive'],'If safe mode works, an add-in is the prime suspect. Turn them off one by one to find it.'],
+['With add-ins off it still crashes, and errors point to the data file. Safest fix?',['Close Outlook, rename the .ost file, and reopen it so it rebuilds from the server','Delete her mailbox in the admin center','Run ipconfig /flushdns','Format the drive'],'The .ost is only a cache. The real mailbox is on the server, so rebuilding the cache is safe.']]},
+{id:'lockout',t:'Locked out, again',c:'Jordan, Ops: "It says my account is locked."',s:[
+['What comes first?',['Verify his identity using your company’s process','Unlock the account right away','Read him a temporary password over chat','Tell him to wait 24 hours'],'Always verify before touching an account. Social engineers call help desks too.'],
+['You unlock it, and 10 minutes later it locks again. Likely cause?',['A device (phone, tablet, mapped drive) still trying his old password','A stale DNS cache','Bad RAM','A full disk'],'Repeated lockouts after a password change usually come from a device stuck on the old password.'],
+['Best fix?',['Update or remove the saved password on his phone and other devices','Turn off account lockout for everyone','Create him a new account','Run sfc /scannow'],'Find the device sending the old password. The lockout source is often in the domain controller’s logs.']]},
+{id:'bsod',t:'Blue screen after an update',c:'Leo, Design: "It blue screens on boot since yesterday’s graphics driver update."',s:[
+['How do you get into Windows?',['Boot into Safe Mode','Replace the motherboard','Run ipconfig /flushdns','Reset his password'],'Safe Mode loads only basic drivers, so a bad graphics driver won’t load.'],
+['In Safe Mode, what do you do?',['Roll back the driver in Device Manager','Run ipconfig /renew','Delete System32','Run chmod 755'],'Device Manager > the device > Driver > Roll Back Driver restores the version that worked.'],
+['It boots normally now. What finishes the ticket?',['Note the stop code from Event Viewer and document the fix in the ticket','Close it with no notes','Turn off Windows Update forever','Reimage anyway, just in case'],'Verify, then document. The next tech who sees this driver will thank you.']]},
+{id:'slow',t:'Painfully slow PC',c:'Sam, Finance: "My computer has crawled all morning."',s:[
+['What do you look at first?',['Task Manager, to see what is using CPU, memory, and disk','Order a new PC','Reinstall Windows','Run ipconfig /all'],'Measure before you fix. Task Manager shows the resource hog.'],
+['An unknown process with a random name is using 95% CPU. What do you suspect?',['Possible malware, so isolate the PC and run a scan per policy','A normal Windows update, so ignore it','A slow internet connection','A dead CMOS battery'],'An unknown process eating CPU is a red flag. Isolate first so it can’t spread.'],
+['The scan finds and removes a cryptominer. What else should you do?',['Report it to security and reset any passwords used on that PC','Nothing, it’s fixed','Give him admin rights','Turn off the antivirus'],'Malware may have stolen credentials, and security needs to know how it got in.']]},
+{id:'diskfull',t:'Linux server out of space',c:'Monitoring alert: "web01: No space left on device"',s:[
+['First command?',['df -h','free -h','top','chmod 777 /'],'df -h shows which filesystem is full.'],
+['df shows /var at 100%. How do you find what is filling it?',['du -sh /var/* to compare folder sizes','rm -rf /var','Reboot the server','ps aux'],'du shows how much space each folder uses, so you can drill down to the biggest one.'],
+['/var/log/app.log is 40 GB. Best fix?',['Archive or compress old logs, set up log rotation, and tell the app team','Delete the whole /var/log folder','chmod 000 the log','Add more RAM'],'Free the space safely, then stop it from coming back. Deleting all logs destroys evidence.']]},
+{id:'perm',t:'Script won’t run',c:'Dev team: "./backup.sh says Permission denied."',s:[
+['What do you check?',['ls -l backup.sh to see its permissions','df -h','ping the server','sudo rm backup.sh'],'Look at the permission bits before you change anything.'],
+['ls -l shows -rw-r--r--. What is missing?',['Execute (x)','Read (r)','Write for others','It is a directory'],'rw-r--r-- is 644: nobody can execute it.'],
+['Cleanest fix?',['chmod u+x backup.sh (or chmod 755)','chmod 777 backup.sh','chown root backup.sh','chmod 000 backup.sh'],'Add only the permission that’s needed. 777 lets anyone change your backup script.']]},
+{id:'sshkey',t:'SSH key rejected',c:'Ana, DevOps: "SSH says UNPROTECTED PRIVATE KEY FILE, permissions 0644."',s:[
+['What does the warning mean?',['Other users can read the private key','The key has expired','The server is down','She used the wrong port'],'644 means everyone can read the file, and SSH refuses private keys like that.'],
+['Fix?',['chmod 600 ~/.ssh/id_rsa','chmod 777 ~/.ssh/id_rsa','chmod 644 ~/.ssh/id_rsa','chown nobody ~/.ssh/id_rsa'],'600 = rw------- : only the owner can read and write it.'],
+['If it still fails to connect, which port should be open?',['22','23','3389','443'],'SSH uses TCP port 22. 3389 is RDP and 23 is Telnet.']]},
+{id:'print',t:'Print queue frozen',c:'Front desk: "Nothing prints and the queue is stuck."',s:[
+['First check?',['The printer itself: power, network, paper, errors on its screen','Reinstall Office','Reset the user’s password','Replace the PC'],'Rule out the obvious physical problems first.'],
+['The printer is fine, but jobs won’t clear. Next?',['Restart the Print Spooler service and clear the queue','Run ipconfig /flushdns','Run chkdsk /f','Update the BIOS'],'A stuck spooler holds every job hostage. Restart it in services.msc.'],
+['The spooler keeps crashing every day. Root fix?',['Update or reinstall the printer driver','Restart the spooler every morning','Buy a new printer right away','Disable printing'],'A corrupt or outdated driver is the usual cause of spooler crashes.']]},
+{id:'subnet',t:'Can’t reach the file server',c:'Engineering: "I can reach printers on my floor but not the file server."',s:[
+['The server is on a different subnet. Which OSI layer is in play?',['Layer 3, Network (routing)','Layer 1, Physical','Layer 2, Data Link','Layer 7, Application'],'Traffic between subnets has to be routed, which is Layer 3.'],
+['What do you check on the PC first?',['The default gateway, with ipconfig','Its MAC address','Screen resolution','File permissions'],'Without a correct gateway, the PC can’t send traffic off its own subnet.'],
+['The gateway is right, and tracert dies at the core router. Now what?',['Escalate to the network team with your tracert results','Reimage the PC','Swap the keyboard','Close the ticket'],'It’s beyond the desktop now. Escalate with evidence so they can start right away.']]},
+{id:'gpo',t:'Policy not applying',c:'Manager: "The new mapped drive policy isn’t showing up on Kim’s PC."',s:[
+['Quickest first step?',['Run gpupdate /force','Run ipconfig /flushdns','Run sfc /scannow','Run chkdsk /f'],'This re-applies Group Policy right away, without waiting for the refresh interval.'],
+['Still missing. How do you see what actually applied?',['gpresult /r','netstat -ano','tasklist','arp -a'],'gpresult lists the policies that applied and the ones that were filtered out.'],
+['gpresult shows her PC is in the wrong OU. Fix?',['Move the computer object to the correct OU (or escalate), then gpupdate again','Rename the PC','Give her local admin','Delete the policy'],'GPOs link to OUs. If the object is in the wrong OU, it gets the wrong policies.']]},
+{id:'cert',t:'Every site is “not secure”',c:'Warehouse: "Every website shows a certificate error."',s:[
+['First thing to check?',['The PC’s date and time','Reinstall the browser','Replace the monitor','Open port 25'],'Certificates are only valid for set dates, so a wrong clock breaks every HTTPS site.'],
+['The clock resets to 2010 on every boot. Cause?',['A dead CMOS battery','A DNS server problem','Bad RAM','A full disk'],'The CMOS battery keeps the clock running while the PC is off.'],
+['Fix?',['Replace the CMOS battery, then set the time and sync it (NTP)','Turn off certificate checks','Reinstall Windows','Flush DNS daily'],'New battery, correct time, and NTP keeps it right after that.']]},
+{id:'phish',t:'Clicked the link',c:'Chris, Marketing: "I typed my password into a weird login page from an email."',s:[
+['What is your first move?',['Reset his password, sign him out of all sessions, and alert security','Wait to see if anything happens','Just delete the email','Tell him not to worry'],'Credentials are already exposed, so act fast before an attacker uses them.'],
+['What do you check next?',['That MFA is on, and his sign-in logs for unfamiliar locations','His printer settings','His monitor drivers','His DHCP lease'],'MFA stops many stolen-password logins, and the sign-in logs show whether someone already got in.'],
+['How do you close it out?',['Document everything and report the email so it can be blocked for everyone','Close the ticket quietly','Forward the email to the whole company','Turn off his account forever'],'Documenting and reporting protects the next person who gets the same email.']]}
+];
+
+const INT=[0,1,2,4,8,16],SHIFT=20,NEWMAX=8;
+const BETS=[['Guessing',0],['Pretty sure',10],['Certain',25]];
+const RANKS=[[0,'Intern'],[400,'Tier 1 tech'],[1500,'Tier 2 tech'],[3500,'Sysadmin'],[7000,'Network engineer'],[12000,'IT director']];
+const DC=[[0,'Server closet'],[25,'Server room'],[100,'Datacenter'],[250,'Hyperscale hall'],[362,'Global cloud']];
+const ITEMS={fifty:{n:'50/50',d:'Removes half the wrong answers on one ticket.',p:30},shield:{n:'Combo shield',d:'Your next miss won’t break your combo or cost uptime. In survival it saves a life.',p:40},life:{n:'Backup generator',d:'An extra life in Outage survival. Kicks in automatically.',p:60},boost:{n:'XP boost',d:'Double XP on your next 5 correct answers.',p:50}};
+const SKINS={classic:{n:'Classic',c:['#ff2e7e','#ff8db6','#7cc8e6','#2f9fd6','#c6f36b']},ocean:{n:'Deep ocean',c:['#ff6b5e','#ffb199','#5fd4d0','#1fa5b8','#9ef0ff']},uv:{n:'Ultraviolet',c:['#ff4fd8','#ff9cf0','#a78bfa','#7c5cff','#f0e6ff']},sunset:{n:'Sunset',c:['#ff4d4d','#ff9a5c','#ffd166','#ef8a17','#fff1a8']},term:{n:'Terminal',c:['#ff5f56','#ffbd2e','#7ee787','#2ea043','#d2ffd6']},stealth:{n:'Stealth',c:['#ff2e7e','#9aa5ab','#c4ccd0','#e3e8ea','#ffffff']}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const today=()=>{const d=new Date();return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)};
+const BASE={v:3,c:{},xp:0,streak:0,lastDay:null,shifts:0,off:[],think:true,esc:{},cal:[[0,0],[0,0],[0,0]],cr:0,inv:{fifty:2,shield:1,life:1,boost:0},skin:'classic',skins:['classic'],sound:true,hs:0,dc:0,chm:{}};
+const fresh=()=>JSON.parse(JSON.stringify(BASE));
+function merge(d){const p=Object.assign(fresh(),JSON.parse(JSON.stringify(d)));p.inv=Object.assign(fresh().inv,d.inv||{});if(!p.skins.includes('classic'))p.skins.unshift('classic');return p}
+let P=fresh();
+let where='none',dbRef=null,saving=false,again=false,saveT=null,SAMPLE=null,ctl=null,TM=null,AC=null;
+const st=k=>P.c[k]||{b:0,d:0,n:0,w:0};
+function lsGet(){try{const s=localStorage.getItem('nst-progress');return s?JSON.parse(s):null}catch(e){return null}}
+function lsSet(){try{localStorage.setItem('nst-progress',JSON.stringify(P));return true}catch(e){return false}}
+function saveSoon(){clearTimeout(saveT);saveT=setTimeout(save,1200)}
+async function save(){const ok=lsSet();if(!dbRef){where=ok?'local':'none';showSave();return}
+ if(saving){again=true;return}saving=true;
+ try{await dbRef.set(JSON.parse(JSON.stringify(P)));where='account'}catch(e){where=ok?'local':'none'}
+ saving=false;showSave();if(again){again=false;save()}}
+function showSave(){const el=$('save');if(el)el.textContent=where==='account'?'Progress saves to your Claude account, so it follows you across devices.':where==='local'?'Progress saves in this browser only.':'Progress can’t be saved here, so it resets when you close the page.'}
+
+function snd(kind){if(!P.sound)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
+ const seq={ok:[[660,.07],[880,.11]],no:[[160,.22]],crate:[[523,.06],[659,.06],[784,.06],[1047,.16]],master:[[523,.09],[784,.09],[1047,.09],[1568,.28]],oc:[[440,.05],[554,.05],[659,.05],[880,.05],[1109,.2]],tick:[[1200,.03]]}[kind];
+ let t=AC.currentTime;for(const[f,d]of seq){const o=AC.createOscillator(),g=AC.createGain();o.type=kind==='no'?'sawtooth':'triangle';o.frequency.value=f;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(kind==='tick'?.04:.11,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.03);t+=d*.8}}catch(e){}}
+function burst(){try{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return}catch(e){}const L=$('fx'),cols=(SKINS[P.skin]||SKINS.classic).c;
+ for(let i=0;i<30;i++){const d=document.createElement('i');d.className='cf';d.style.left=(35+Math.random()*30)+'%';d.style.background=cols[i%5];d.style.setProperty('--x',Math.round((Math.random()*2-1)*280)+'px');d.style.setProperty('--y',Math.round(-140-Math.random()*280)+'px');d.style.setProperty('--r',Math.round(Math.random()*720)+'deg');L.appendChild(d);setTimeout(()=>d.remove(),1200)}}
+function toast(msg){const T=$('toast'),d=document.createElement('div');d.className='tst';d.textContent=msg;T.appendChild(d);setTimeout(()=>d.remove(),3400)}
+function applySkin(){const r=$('rackbox'),c=(SKINS[P.skin]||SKINS.classic).c;['--b1','--b2','--b3','--b4','--b5'].forEach((v,i)=>r.style.setProperty(v,c[i]))}
+
+function rank(){let r=RANKS[0][1];for(const[x,n]of RANKS)if(P.xp>=x)r=n;return r}
+function nextRank(){for(const[x,n]of RANKS)if(P.xp<x)return[x,n];return null}
+function topicOn(t){return !P.off.includes(t)}
+function counts(){const t=today();let due=0,nw=0,m=0;CARDS.forEach(c=>{const s=st(c[1]);if(s.b===5)m++;if(!topicOn(c[0]))return;if(s.n===0)nw++;else if(s.d<=t)due++});return{due,nw,m}}
+function dcIdx(m){let i=0;DC.forEach((d,k)=>{if(m>=d[0])i=k});return i}
+function drawDC(){const m=counts().m,i=dcIdx(m),nx=DC[i+1];$('dcname').textContent=DC[i][1];
+ $('dcbar').innerHTML='<div class="dcrow"><span class="racks" aria-hidden="true">'+'<i></i>'.repeat(i+1)+'</span><span>'+(nx?(nx[0]-m)+' more mastered cards to unlock the '+nx[1].toLowerCase():'Every card mastered. You run the cloud.')+'</span></div>'+(nx?'<div class="dcm"><div style="width:'+Math.round((m-DC[i][0])/(nx[0]-DC[i][0])*100)+'%"></div></div>':'')}
+function checkDC(){const i=dcIdx(counts().m);if(i>(P.dc||0)){P.dc=i;P.cr+=100;const loot=crate();toast('You unlocked the '+DC[i][1].toLowerCase()+'! +100 credits and a crate: '+loot)}}
+function header(){const{m}=counts();$('sRank').textContent=rank();$('sXp').textContent=P.xp.toLocaleString();$('sCr').textContent=P.cr.toLocaleString();$('sStreak').textContent=P.streak;$('sMast').textContent=m+' / '+CARDS.length;drawDC()}
+function drawRack(pulse){$('rack').innerHTML=TOPICS.map((name,ti)=>{const cs=CARDS.map((c,i)=>[c,i]).filter(x=>x[0][0]===ti);const m=cs.filter(x=>st(x[0][1]).b===5).length;
+ return '<button class="rk'+(topicOn(ti)?'':' off')+'" data-t="'+ti+'" aria-pressed="'+topicOn(ti)+'"><div class="hd"><span>'+esc(name)+'</span><span>'+m+'/'+cs.length+'</span></div><div class="leds">'+cs.map(([c,i])=>'<i class="led l'+st(c[1]).b+(pulse&&pulse.has(i)?' pulse':'')+'"></i>').join('')+'</div></button>'}).join('')}
+$('rack').addEventListener('click',e=>{const b=e.target.closest('.rk');if(!b)return;const t=+b.dataset.t;P.off=topicOn(t)?P.off.concat(t):P.off.filter(x=>x!==t);if(P.off.length===TOPICS.length)P.off=P.off.filter(x=>x!==t);topicsChanged()});
+function focusVal(){const on=TOPICS.map((x,i)=>i).filter(topicOn);return on.length===TOPICS.length?'all':on.length===1?String(on[0]):'mix'}
+function selLabel(){const fv=focusVal();return fv==='all'?'All topics':fv==='mix'?(TOPICS.length-P.off.length)+' topics':TOPICS[+fv]}
+function topicSel(){const on=new Set(TOPICS.map((x,i)=>i).filter(topicOn));const cnt=t=>CARDS.filter(c=>c[0]===t).length;
+ return '<div class="tsel"><span id="ddlab">Topics</span><div class="dd"><button class="ddb" id="ddb" aria-haspopup="true" aria-expanded="false" aria-labelledby="ddlab ddb"><span>'+esc(selLabel())+'</span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'+
+ '<div class="ddp" id="ddp" hidden role="group" aria-label="Choose topics"><label class="ddi ddall"><input type="checkbox" id="ddall"'+(on.size===TOPICS.length?' checked':'')+'><span>All topics</span><small>'+CARDS.length+'</small></label>'+
+ TOPICS.map((n,i)=>'<div class="ddr"><label class="ddi"><input type="checkbox" data-t="'+i+'"'+(on.has(i)?' checked':'')+'><span>'+esc(n)+'</span><small>'+cnt(i)+'</small></label><button class="ddo" data-only="'+i+'" aria-label="Only '+esc(n)+'">Only</button></div>').join('')+
+ '<div class="err" id="dderr" role="status"></div><div class="row"><button class="primary" id="ddok">Done</button><button id="ddx">Cancel</button></div></div></div></div>'}
+function ddBoxes(){return [...document.querySelectorAll('#ddp input[data-t]')]}
+function ddSync(){const bs=ddBoxes(),n=bs.filter(b=>b.checked).length,all=$('ddall');if(all){all.checked=n===bs.length;all.indeterminate=n>0&&n<bs.length}const e=$('dderr');if(e)e.textContent=''}
+function ddOpen(open){const p=$('ddp'),b=$('ddb');if(!p)return;p.hidden=!open;b.setAttribute('aria-expanded',String(open));if(open){ddSync();const f=p.querySelector('input');if(f)f.focus()}}
+function ddApply(set){const sel=set||new Set(ddBoxes().filter(b=>b.checked).map(b=>+b.dataset.t));if(!sel.size){$('dderr').textContent='Pick at least one topic.';return false}
+ const off=TOPICS.map((x,i)=>i).filter(i=>!sel.has(i));const changed=off.join()!==[...P.off].sort((a,b)=>a-b).join();ddOpen(false);if(changed){P.off=off;topicsChanged()}return true}
+function bindSel(){const b=$('ddb');if(!b)return;const p=$('ddp');
+ b.onclick=e=>{e.stopPropagation();ddOpen(p.hidden)};
+ p.onclick=e=>e.stopPropagation();
+ p.onchange=e=>{const t=e.target;if(t.id==='ddall'){ddBoxes().forEach(x=>x.checked=t.checked)}ddSync()};
+ p.querySelectorAll('[data-only]').forEach(o=>o.onclick=()=>ddApply(new Set([+o.dataset.only])));
+ $('ddok').onclick=()=>ddApply();$('ddx').onclick=()=>{ddOpen(false);refreshTop();const d=$('ddb');if(d)d.focus()}}
+document.addEventListener('click',()=>{const p=$('ddp');if(p&&!p.hidden){if(!ddApply()){}}});
+document.addEventListener('keydown',e=>{const p=$('ddp');if(e.key==='Escape'&&p&&!p.hidden){$('ddx').click()}});
+function topicsChanged(){saveSoon();drawRack();if(!S){home();return}retarget()}
+function freshCards(n,skip){const t=today(),on=CARDS.map((c,i)=>i).filter(i=>topicOn(CARDS[i][0])&&!skip.has(i));
+ const due=on.filter(i=>{const s=st(CARDS[i][1]);return s.n>0&&s.d<=t}).sort((a,b)=>st(CARDS[a][1]).d-st(CARDS[b][1]).d);
+ const nw=shuf(on.filter(i=>st(CARDS[i][1]).n===0));const rest=on.filter(i=>st(CARDS[i][1]).n>0&&st(CARDS[i][1]).d>t).sort((a,b)=>st(CARDS[a][1]).b-st(CARDS[b][1]).b);
+ let ids=due.slice(0,n);ids=ids.concat(nw.slice(0,Math.min(NEWMAX,n-ids.length)));if(ids.length<n)ids=ids.concat(rest.slice(0,n-ids.length));return shuf(ids)}
+function retarget(){const fv=focusVal(),label=fv==='all'?'all topics':fv==='mix'?'your topic mix':TOPICS[+fv];
+ if(S.mode==='chmod'||S.mode==='esc'||S.mode==='boot'||S.fix){toast('Saved. Topic changes apply to shifts and survival runs.');return}
+ const cur=S.q[S.pos],curOff=!S.a&&cur&&cur.k==='card'&&!topicOn(CARDS[cur.i][0]);
+ if(S.mode==='surv'){const on=CARDS.map((c,i)=>i).filter(i=>topicOn(CARDS[i][0]));const seen=on.filter(i=>st(CARDS[i][1]).n>0);S.pool=seen.length>=25?seen:on;S.recent=[];
+  if(curOff){S.q[S.pos]=survNext();ticket()}else refreshTop();toast('Survival now pulls from '+label+'.');return}
+ const used=new Set(S.q.slice(0,S.pos+1).filter(x=>x.k==='card').map(x=>x.i));
+ const keep=S.q.slice(S.pos+1).filter(x=>x.k==='esc'||(x.k==='chmod'&&topicOn(0))||(x.k==='card'&&x.retry&&topicOn(CARDS[x.i][0])));
+ keep.filter(x=>x.k==='card').forEach(x=>used.add(x.i));
+ const left=Math.max(6,SHIFT-S.done-keep.length-(S.a?0:1));const add=freshCards(left,used).map(i=>({k:'card',i}));
+ const rest=shuf(keep.filter(x=>x.k==='card').concat(add));keep.filter(x=>x.k!=='card').forEach((x,j)=>rest.splice(Math.min(rest.length,3+j*6),0,x));
+ if(topicOn(0)&&!rest.some(x=>x.k==='chmod')&&rest.length>4)rest.splice(4,0,chmodQ());
+ if(curOff){S.q=S.q.slice(0,S.pos).concat(rest)}else S.q=S.q.slice(0,S.pos+1).concat(rest);
+ S.total=S.done+(S.q.length-S.pos)-(S.a?1:0);
+ const n=S.q.length-S.pos-(S.a?1:0);toast(n?'Switched to '+label+'. '+n+' ticket'+(n>1?'s':'')+' left in this shift.':'No more cards in '+label+' right now.');
+ if(curOff)ticket();else refreshTop()}
+function selrow(){return topicSel()+(S&&S.mode==='shift'?'<label class="tt"><input type="checkbox" role="switch" id="tt"'+(P.think?' checked':'')+'><span class="tsw" aria-hidden="true"></span><span>Think first</span></label>':'')}
+function bindThink(){const t=$('tt');if(!t)return;t.onchange=()=>{P.think=t.checked;saveSoon();if(!P.think&&S&&!S.shown&&!S.a){S.shown=true;S.bet=null;area()}toast(P.think?'Think first is on from the next ticket.':'Think first is off. Choices show right away.');t.blur()}}
+function refreshTop(){const w=$('tselwrap');if(w){w.innerHTML=S?selrow():topicSel();bindSel();bindThink()}const lab=document.querySelector('.tk .cnt');if(lab&&S&&S.mode!=='surv')lab.textContent='Ticket '+(S.done+(S.a?0:1))+' of '+S.total}
+
+function calLine(){const c=P.cal[2];return c[1]?'When you bet “Certain,” you were right '+Math.round(c[0]/c[1]*100)+'% of the time ('+c[1]+' bets).':''}
+function crate(){const r=Math.random();let txt;
+ if(r<.45){const c=20+Math.floor(Math.random()*41);P.cr+=c;txt=c+' credits'}
+ else if(r<.72){const k=pick(['fifty','shield','life']);P.inv[k]++;txt='1 '+ITEMS[k].n}
+ else if(r<.9){P.inv.boost+=5;txt='XP boost (double XP on your next 5 correct answers)'}
+ else{const un=Object.keys(SKINS).filter(k=>!P.skins.includes(k));if(un.length){const k=pick(un);P.skins.push(k);txt='the '+SKINS[k].n+' rack theme (equip it in the shop)'}else{P.cr+=100;txt='100 credits'}}
+ snd('crate');burst();return txt}
+function bumpStreak(){const t=today();if(P.lastDay!==t){P.streak=P.lastDay===t-1?P.streak+1:1;P.lastDay=t}}
+function stopTimer(){if(TM){clearInterval(TM);TM=null}}
+function leave(){stopTimer();if(ctl){ctl.abort();ctl=null}document.body.classList.remove('oc');S=null;$('main').classList.remove('playing')}
+
+let S=null;
+function home(){leave();header();applySkin();const{due,nw}=counts();const nr=nextRank();const avail=Math.min(SHIFT,due+Math.min(NEWMAX,nw));const escDone=Object.keys(P.esc).length;
+ $('panel').innerHTML='<h2 style="font-size:clamp(26px,3vw,34px)">'+(due?'You have '+due+' ticket'+(due>1?'s':'')+' due':'Your queue is clear')+'</h2>'+
+ '<p class="muted" style="margin:8px 0 0">'+(P.shifts?'Welcome back. Cards you missed come back sooner; cards you know come back days later.':'Each shift is up to 20 tickets: due reviews first, then up to 8 new cards, all shuffled together, plus escalations and chmod boss tickets.')+'</p>'+
+ '<div class="duegrid"><div class="dg"><b>'+due+'</b><span>due for review</span></div><div class="dg"><b>'+nw+'</b><span>new cards left</span></div><div class="dg"><b>'+(nr?(nr[0]-P.xp).toLocaleString():'Max')+'</b><span>'+(nr?'XP to '+esc(nr[1]):'top rank')+'</span></div></div>'+
+ '<div class="selrow" id="tselwrap">'+topicSel()+'</div><div class="row"><button class="primary" id="go">'+(avail?'Start shift':'Extra practice shift')+'</button><button class="hot" id="surv">Outage survival (best '+P.hs+')</button></div>'+
+ '<div class="row" style="margin-top:10px"><button id="escb">Escalations ('+escDone+'/'+ESC.length+')</button><button id="chm">chmod bootcamp</button><button id="shop">Tech shop</button></div>'+
+ '<p class="small muted" style="margin:12px 0 0">Your gear: '+P.inv.fifty+' × 50/50, '+P.inv.shield+' × combo shield, '+P.inv.life+' × backup generator'+(P.inv.boost?', '+P.inv.boost+' boosted answers':'')+'</p>'+
+ '<label class="tog"><input type="checkbox" id="think"'+(P.think?' checked':'')+'><span>Think first: hide the choices until you’ve tried to recall the answer, then bet XP on how sure you are.</span></label>'+
+ '<label class="tog"><input type="checkbox" id="snd"'+(P.sound?' checked':'')+'><span>Sound effects</span></label>'+
+ (calLine()?'<p class="small muted" style="margin:10px 0 0">'+calLine()+'</p>':'')+
+ '<div class="how"><b>Why it works.</b> Every ticket makes you pull the answer from memory (retrieval practice). Missed cards come back in the same shift; cards you get right are pushed out 1, 2, 4, 8, then 16 days (spaced repetition). Topics are mixed (interleaving), and stronger cards get harder. Confident misses are the corrections people remember best (the hypercorrection effect). Survival misses go straight back into your review queue, so even a lost run counts as studying.</div>'+
+ '<p class="save" id="save"></p>';showSave();
+ bindSel();$('go').onclick=()=>startShift('shift');$('chm').onclick=startBoot;$('escb').onclick=()=>startShift('esc');$('surv').onclick=startSurv;$('shop').onclick=shop;
+ $('think').onchange=e=>{P.think=e.target.checked;saveSoon()};$('snd').onchange=e=>{P.sound=e.target.checked;saveSoon();snd('ok')}}
+
+function shop(msg){leave();header();applySkin();
+ $('panel').innerHTML='<div class="row" style="justify-content:space-between"><h2 style="font-size:clamp(26px,3vw,34px)">Tech shop</h2><span class="pill hot" style="font-size:15px">'+P.cr.toLocaleString()+' credits</span></div><p class="muted" style="margin:6px 0 16px">You earn credits by closing tickets, surviving outages and opening crates. Spending them never lowers your XP or rank.</p>'+
+ '<h3 style="font-size:18px;margin:0 0 8px">Gear</h3>'+Object.entries(ITEMS).map(([k,it])=>'<div class="shopi"><div><b>'+it.n+'</b> <span class="pill">'+(k==='boost'?P.inv.boost+' boosted answers left':'You have '+P.inv[k])+'</span><div class="small muted">'+it.d+'</div></div><button data-buy="'+k+'">Buy · '+it.p+'</button></div>').join('')+
+ '<h3 style="font-size:18px;margin:20px 0 8px">Rack themes</h3><div class="skins">'+Object.entries(SKINS).map(([k,s])=>{const own=P.skins.includes(k),on=P.skin===k;return '<div class="skin'+(on?' on':'')+'"><div class="sw" aria-hidden="true">'+s.c.map(c=>'<i style="background:'+c+'"></i>').join('')+'</div><b>'+s.n+'</b><button data-skin="'+k+'">'+(on?'Equipped':own?'Equip':'Buy · 150')+'</button></div>'}).join('')+'</div>'+
+ '<div class="err" id="shoperr" role="status">'+(msg?esc(msg):'')+'</div><div class="row" style="margin-top:6px"><button class="primary" id="hm">Back to the console</button></div>';
+ $('hm').onclick=home;
+ document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{const k=b.dataset.buy,it=ITEMS[k];if(P.cr<it.p){$('shoperr').textContent='Not enough credits yet. You need '+(it.p-P.cr)+' more.';return}P.cr-=it.p;if(k==='boost')P.inv.boost+=5;else P.inv[k]++;snd('crate');saveSoon();shop('Bought: '+it.n+'.')});
+ document.querySelectorAll('[data-skin]').forEach(b=>b.onclick=()=>{const k=b.dataset.skin;if(!P.skins.includes(k)){if(P.cr<150){$('shoperr').textContent='Not enough credits yet. You need '+(150-P.cr)+' more.';return}P.cr-=150;P.skins.push(k);burst();snd('crate')}P.skin=k;applySkin();saveSoon();shop(SKINS[k].n+' equipped.')})}
+
+const sym=d=>(d&4?'r':'-')+(d&2?'w':'-')+(d&1?'x':'-');
+function chmodQ(){const n=''+pick([7,6,7,6,5])+pick([7,6,5,4,5,0])+pick([5,4,0,4,0,1]);const s=[...n].map(d=>sym(+d)).join('');
+ if(Math.random()<.5)return{k:'chmod',kind:'o',id:'o:'+n,n,s,q:'Convert chmod '+n+' to symbolic form',hint:'9 characters, like rwxr-x---',ans:s,ok:v=>{v=v.toLowerCase().replace(/\s/g,'');if(v.length===10)v=v.slice(1);return v===s},why:[...n].map(d=>d+' = '+sym(+d)).join(', ')};
+ return{k:'chmod',kind:'s',id:'s:'+n,n,s,q:'What octal number gives -'+s+'?',hint:'3 digits, like 750',ans:n,ok:v=>v.trim()===n,why:s.match(/.../g).map(g=>g+' = '+((g[0]=='r'?4:0)+(g[1]=='w'?2:0)+(g[2]=='x'?1:0))).join(', ')}}
+const PRESETS=[['600','the classic permission for an SSH private key'],['644','the normal permission for regular files'],['755','the normal permission for scripts and directories'],['700','only the owner can read, write and execute'],['777','everyone can do everything (the red flag)'],['640','owner reads and writes, group reads, others get nothing'],['750','owner has full access, group can read and execute, others get nothing']];
+const CMDS=[['u+x','add execute for the owner only',[]],['go-w','remove write from group and others',['og-w']],['a+r','give read to everyone',['+r','ugo+r']],['o=','remove every permission from others',['o-rwx']],['g+w','add write for the group',[]],['u-x','remove execute from the owner',[]]];
+const WHO={u:'owner',g:'group',o:'others',a:'everyone'},OPS={'+':'adds','-':'removes','=':'sets exactly'},PERM={r:'read',w:'write',x:'execute'};
+function fact(id){const[k,v]=id.split(':');
+ if(k==='d'){const d=+v;return{id,kind:k,n:v,s:sym(d),q:'What is '+v+' in rwx form?',hint:'3 characters, like r-x',ans:sym(d)}}
+ if(k==='r'){const d=+v;return{id,kind:k,n:v,s:sym(d),q:'What digit is '+sym(d)+'?',hint:'1 digit',ans:v}}
+ if(k==='o'){const s=[...v].map(d=>sym(+d)).join('');return{id,kind:k,n:v,s,q:'Convert chmod '+v+' to symbolic form',hint:'9 characters, like rwxr-x---',ans:s}}
+ if(k==='s'){const s=[...v].map(d=>sym(+d)).join('');return{id,kind:k,n:v,s,q:'What octal number gives -'+s+'?',hint:'3 digits, like 750',ans:v}}
+ if(k==='p'){const p=PRESETS.find(x=>x[0]===v);const s=[...v].map(d=>sym(+d)).join('');return{id,kind:k,n:v,s,q:'Which chmod number is '+p[1]+'?',hint:'3 digits',ans:v}}
+ const c=CMDS.find(x=>x[0]===v);return{id,kind:'c',q:'Fill in the blank: chmod ___ file to '+c[1],hint:'like u+x',ans:v,accept:c[2]}}
+const norm=v=>String(v).toLowerCase().replace(/\s/g,'');
+function fcheck(f,v){let x=norm(v);if((f.kind==='o'||f.kind==='d')&&x.length===f.ans.length+1&&/^[-dl]/.test(x))x=x.slice(1);return[f.ans].concat(f.accept||[]).map(norm).includes(x)}
+function chm(f,ok){if(!f.id)return;const r=P.chm[f.id]||{ok:0,miss:0};if(ok)r.ok++;else r.miss++;P.chm[f.id]=r}
+function exHTML(f){if(f.kind==='c'){const m=f.ans.match(/^([ugoa]*)([+\-=])([rwx]*)$/);if(!m)return'';const who=m[1]?[...m[1]].map(c=>WHO[c]).join(' and '):'everyone';
+  return '<div class="ex"><div class="exc"><span class="mono exk">'+esc(m[1]||'(none)')+'</span><span>who: '+esc(who)+'</span></div><div class="exc"><span class="mono exk">'+esc(m[2])+'</span><span>'+OPS[m[2]]+'</span></div><div class="exc"><span class="mono exk">'+esc(m[3]||'(nothing)')+'</span><span>'+(m[3]?[...m[3]].map(c=>PERM[c]).join(', '):'no permissions, so others end up with none')+'</span></div></div>'}
+ const ds=[...f.n].map(Number),labs=ds.length===1?['']:['Owner','Group','Others'];
+ return '<div class="ex">'+ds.map((d,i)=>'<div class="exg">'+(labs[i]?'<div class="small muted">'+labs[i]+'</div>':'')+'<div class="tiles">'+[['r',4],['w',2],['x',1]].map(([l,v])=>'<span class="tile'+(d&v?' on':'')+'"><b>'+(d&v?l:'-')+'</b><small>'+(d&v?l+' = '+v:l+' off')+'</small></span>').join('')+'</div><div class="small"><span class="mono">'+(d&4?4:0)+' + '+(d&2?2:0)+' + '+(d&1?1:0)+' = '+d+'</span> → <span class="mono">'+sym(d)+'</span></div></div>').join('')+'</div>'}
+function fadeOf(f){const a=f.ans;if(f.kind==='o')return a.slice(0,3)+'___'+a.slice(6);if(f.kind==='d')return a[0]+'__';if(a.length===3&&/^\d+$/.test(a))return a[0]+'_'+a[2];
+ if(f.kind==='r'){const d=+a;return (d&4?4:0)+' + '+(d&2?2:0)+' + _ = ?'}return a.slice(0,-1)+'_'}
+function startFix(f,done){S.fix={f,step:0,loops:0,miss:0,done};renderFix()}
+function renderFix(){const F=S.fix,f=F.f,steps=['Copy it','Fill the gap','From memory'];
+ const body=F.step===0?'<p class="muted" style="margin:0 0 8px">Here’s how it works. Type the answer exactly as shown.</p>'+exHTML(f)+'<div class="bigans mono">'+esc(f.ans)+'</div>'
+  :F.step===1?'<p class="muted" style="margin:0 0 8px">Part of it is hidden now. Type the whole answer.</p><div class="bigans mono">'+esc(fadeOf(f))+'</div>'
+  :'<p class="muted" style="margin:0 0 8px">No help this time. Type it from memory.</p>';
+ $('panel').innerHTML='<div class="tk"><span><span class="pill hot">Fix it</span> '+steps.map((s,i)=>'<span class="pill'+(i<F.step?' okp':i===F.step?' hot':'')+'">'+(i+1)+'. '+s+'</span>').join(' ')+'</span></div>'+
+ '<p class="qlab">'+esc(f.q)+'</p>'+body+'<input class="txt" id="fx_in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+esc(f.hint||'')+'" aria-label="Type the answer"><div class="err" id="fx_er"></div><button class="primary" id="fx_ck">'+(F.step===2?'Check':'Enter')+'</button>';
+ const inp=$('fx_in');inp.focus();inp.oninput=()=>$('fx_er').textContent='';inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();fixSubmit()}};$('fx_ck').onclick=fixSubmit}
+function fixSubmit(){const F=S.fix,f=F.f,v=$('fx_in').value;if(!v.trim()){$('fx_er').textContent='Type the answer first.';return}
+ if(fcheck(f,v)){snd('tick');F.miss=0;if(F.step<2){F.step++;renderFix();return}
+  const g=5;P.xp+=g;S.xpGain+=g;snd('ok');const done=F.done;S.fix=null;toast('Locked in for now (+'+g+' XP). It’ll come back to make sure.');header();saveSoon();done();return}
+ snd('no');F.miss++;
+ if(F.step===0){$('fx_er').textContent='Not an exact match yet. Copy it character by character.';return}
+ if(F.step===1&&F.miss<2){$('fx_er').textContent='Not quite. Try once more.';return}
+ F.loops++;F.miss=0;F.step=0;if(F.loops>=3){const done=F.done;S.fix=null;toast('We’ll keep coming back to this one.');done();return}
+ renderFix();$('fx_er').textContent='Let’s look at it again.'}
+function bootPick(){const ids=[];const add=id=>{if(!ids.includes(id))ids.push(id)};
+ const weak=Object.entries(P.chm).filter(([id,r])=>r.miss>0&&r.miss>=r.ok/2).sort((a,b)=>(b[1].miss-b[1].ok)-(a[1].miss-a[1].ok)).map(x=>x[0]).filter(id=>{try{fact(id);return true}catch(e){return false}});
+ weak.slice(0,3).forEach(add);const fresh=Object.keys(P.chm).length<6;
+ const dg=fresh?[7,6,5,4,0]:[7,6,5,4,0,1,2,3];
+ const gen=()=>''+pick([7,6,7,5])+pick([7,6,5,4,5,0])+pick([5,4,0,4,0,1]);
+ const want=fresh?['d','d','d','r','r','o','o','p']:['d','r','r','o','o','s','p','c'];
+ for(const k of want){if(ids.length>=8)break;let id,n=0;do{id=k==='d'||k==='r'?k+':'+pick(dg):k==='o'||k==='s'?k+':'+gen():k==='p'?'p:'+pick(PRESETS)[0]:'c:'+pick(CMDS)[0]}while(ids.includes(id)&&n++<20);add(id)}
+ return shuf(ids.slice(0,8))}
+function startBoot(){leave();const ids=bootPick();const items={};ids.forEach(id=>items[id]={f:fact(id),need:2,got:0,miss:0,cleared:false});
+ S=newS({mode:'boot',items,bq:ids.slice(),order:ids.slice()});$('main').classList.add('playing');bootTicket()}
+function bootDots(){return '<span class="dots">'+S.order.map(id=>{const it=S.items[id];return '<i class="'+(it.cleared?'c':it.got>0?'p':'')+'" title="'+esc(it.f.q)+'"></i>'}).join('')+'</span>'}
+function bootTicket(){if(!S.bq.length)return bootReport();const it=S.items[S.bq[0]],f=it.f;S.a=null;
+ const locked=S.order.filter(id=>S.items[id].cleared).length;
+ $('panel').innerHTML='<div class="tk"><span><span class="pill hot">chmod bootcamp</span> Locked in '+locked+' of '+S.order.length+'</span>'+bootDots()+'</div>'+
+ (it.miss?'<p class="small" style="color:var(--pinkink);margin:0 0 6px">Back again: get it right '+(it.need-it.got)+' more time'+(it.need-it.got>1?'s':'')+' to lock it in.</p>':it.got?'<p class="small muted" style="margin:0 0 6px">One more right answer locks this one in.</p>':'')+
+ '<h3 class="q mono" style="font-family:inherit">'+esc(f.q)+'</h3><input class="txt" id="bt_in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+esc(f.hint||'')+'" aria-label="Your answer"><div class="err" id="bt_er"></div><div id="bt_after"><button class="primary" id="bt_ck">Check</button></div>';
+ const inp=$('bt_in');inp.focus();inp.oninput=()=>$('bt_er').textContent='';inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();if(S.a){const b=$('bt_nx');if(b)b.click()}else bootAnswer()}};$('bt_ck').onclick=bootAnswer}
+function reinsert(id,gap){S.bq.splice(Math.min(S.bq.length,gap),0,id)}
+function bootAnswer(){if(S.a)return;const inp=$('bt_in'),v=inp.value;if(!v.trim()){$('bt_er').textContent='Type an answer first.';return}
+ const id=S.bq.shift(),it=S.items[id],f=it.f,ok=fcheck(f,v);S.a={ok};inp.readOnly=true;chm(f,ok);let html;
+ if(ok){it.got++;S.combo++;S.best=Math.max(S.best,S.combo);const g=gainFor(12);P.xp+=g;S.xpGain+=g;P.cr+=2;S.crGain+=2;
+  if(it.got>=it.need){it.cleared=true;snd('master');if(it.miss)burst()}else{snd('ok');reinsert(id,3+Math.floor(Math.random()*3))}
+  html='<div class="fb ok"><b>'+(it.cleared?'Locked in! +'+g+' XP':'Correct. +'+g+' XP')+'</b><div style="margin-top:4px">'+(it.cleared?(it.miss?'You beat this one after missing it. That’s exactly how it sticks.':'Got it twice, spaced apart.'):'It’ll come back once more, a few questions from now.')+'</div></div><button class="primary" id="bt_nx">Next (Enter)</button>'}
+ else{snd('no');S.combo=0;it.miss++;it.got=0;it.need=3;S.missed.push(id);
+  html='<div class="fb no"><b>Not quite.</b> Answer: <span class="mono">'+esc(f.ans)+'</span><div style="margin-top:4px">Let’s drill it right now, then it’ll come back 3 more times, spread out.</div></div><button class="primary" id="bt_nx">Fix it: 3 quick reps (Enter)</button>'}
+ $('bt_after').innerHTML=html;header();saveSoon();
+ $('bt_nx').onclick=()=>{if(ok)bootTicket();else startFix(f,()=>{reinsert(id,3);bootTicket()})};inp.focus()}
+function bootReport(){bumpStreak();P.cr+=15;S.crGain+=15;save();header();
+ const miss=[...new Set(S.missed)].map(id=>S.items[id].f);
+ $('panel').innerHTML='<p class="qlab">Bootcamp report</p><h2 style="font-size:clamp(28px,3.4vw,40px);margin:4px 0 6px">'+(miss.length?'All '+S.order.length+' locked in, including '+miss.length+' you had to fight for.':'All '+S.order.length+' locked in, no misses.')+'</h2>'+
+ '<div class="duegrid"><div class="dg"><b>'+S.order.length+'</b><span>facts locked in</span></div><div class="dg"><b>+'+S.xpGain+'</b><span>XP earned</span></div><div class="dg"><b>+'+S.crGain+'</b><span>credits</span></div></div>'+
+ (miss.length?'<p style="margin:0 0 8px;font-weight:600">The ones you fought for</p>'+miss.map(f=>'<div style="border-top:1.5px solid var(--line);padding:8px 0;font-size:15px">'+esc(f.q)+'<div class="mono" style="color:var(--ok)">'+esc(f.ans)+'</div></div>').join('')+'<p class="small muted" style="margin:8px 0 0">These get priority in your next bootcamp until you stop missing them.</p>':'')+
+ '<div class="row" style="margin-top:14px"><button class="primary" id="rb">Another bootcamp</button><button id="hm">Back to the console</button></div><p class="save" id="save"></p>';showSave();
+ $('rb').onclick=startBoot;$('hm').onclick=home;S=null;$('main').classList.remove('playing');$('rb').focus()}
+
+function escPick(n){return shuf(ESC).sort((a,b)=>(P.esc[a.id]?1:0)-(P.esc[b.id]?1:0)).slice(0,n).map(e=>({k:'esc',e,step:0,right:0}))}
+function newS(extra){return Object.assign({mode:'shift',q:[],pos:0,done:0,total:0,right:0,graded:0,combo:0,best:0,uptime:100,xpGain:0,crGain:0,promoted:0,mastered:0,tries:{},missed:[],lit:new Set(),a:null,shown:true,bet:null,escs:[],conf:0,shield:false,crates:[]},extra)}
+function startShift(mode){leave();const t=today();let q=[];
+ if(mode==='chmod'){for(let i=0;i<10;i++)q.push(chmodQ())}
+ else if(mode==='esc'){q=escPick(3)}
+ else{const on=CARDS.map((c,i)=>i).filter(i=>topicOn(CARDS[i][0]));
+  const due=on.filter(i=>{const s=st(CARDS[i][1]);return s.n>0&&s.d<=t}).sort((a,b)=>st(CARDS[a][1]).d-st(CARDS[b][1]).d).slice(0,SHIFT);
+  const nw=shuf(on.filter(i=>st(CARDS[i][1]).n===0)).slice(0,Math.min(NEWMAX,SHIFT-due.length));
+  let ids=due.concat(nw);
+  if(ids.length<SHIFT){const extra=on.filter(i=>!ids.includes(i)&&st(CARDS[i][1]).n>0).sort((a,b)=>st(CARDS[a][1]).b-st(CARDS[b][1]).b).slice(0,SHIFT-ids.length);ids=ids.concat(extra)}
+  q=shuf(ids).map(i=>({k:'card',i}));
+  if(topicOn(0))for(let p=5;p<q.length;p+=7)q.splice(p,0,chmodQ());
+  const es=escPick(2);if(q.length>8)q.splice(8,0,es[0]);if(q.length>16)q.splice(16,0,es[1])}
+ S=newS({mode,q,total:q.length});$('main').classList.add('playing');ticket()}
+function survNext(){if(S.q.length%6===5)return chmodQ();let i,n=0;do{i=pick(S.pool)}while(S.recent.includes(i)&&n++<40);S.recent.push(i);if(S.recent.length>15)S.recent.shift();return{k:'card',i,surv:true}}
+function startSurv(){leave();const on=CARDS.map((c,i)=>i).filter(i=>topicOn(CARDS[i][0]));const seen=on.filter(i=>st(CARDS[i][1]).n>0);
+ S=newS({mode:'surv',pool:seen.length>=25?seen:on,recent:[],lives:3,n:0});S.q.push(survNext());$('main').classList.add('playing');ticket()}
+function makeQ(item){if(item.k!=='card')return item;const c=CARDS[item.i],s=st(c[1]);let rev=s.b>=2,nOpt=s.b>=3?6:4;
+ if(item.surv){const lv=Math.floor(S.n/5);rev=lv>=3||(lv>=1&&Math.random()<.5);nOpt=lv>=2?6:4}
+ const pool=shuf(CARDS.filter((x,j)=>j!==item.i&&x[0]===c[0]&&x[rev?1:2]!==c[rev?1:2])).slice(0,nOpt-1);
+ const right=rev?c[1]:c[2];return{k:'card',i:item.i,surv:item.surv,rev,lab:rev?'Which term matches this?':'What does this mean?',q:rev?c[2]:c[1],opts:shuf([right].concat(pool.map(x=>rev?x[1]:x[2]))),ans:right}}
+function mult(){return Math.min(4,1+Math.floor(S.combo/3))}
+function gainFor(base){let g=base*mult();if(S.combo>=10)g*=2;if(P.inv.boost>0){g*=2;P.inv.boost--}return g}
+function ansOf(Q){return Q.k==='esc'?Q.e.s[Q.step][1][0]:Q.ans}
+function ticket(){stopTimer();if(ctl){ctl.abort();ctl=null}
+ if(S.mode!=='surv'&&S.pos>=S.q.length)return report();
+ const it=S.q[S.pos];if(!it.Q)it.Q=makeQ(it);const Q=it.Q;S.a=null;S.bet=null;
+ S.shown=!(P.think&&Q.k==='card'&&S.mode!=='surv');document.body.classList.toggle('oc',S.combo>=10);
+ let tag,lab,qtext,extra='';
+ if(Q.k==='esc'){const sp=Q.e.s[Q.step];if(!Q.opts||Q.optStep!==Q.step){Q.opts=shuf(sp[1]);Q.optStep=Q.step;Q.gone=null}tag='<span class="pill hot">Escalation</span> <span class="pill">Step '+(Q.step+1)+' of '+Q.e.s.length+'</span>';lab=Q.e.t;qtext=sp[0];extra='<div class="caller">'+esc(Q.e.c)+'</div>'}
+ else if(Q.k==='chmod'){tag='<span class="pill">chmod</span>';lab='Boss ticket: type it out';qtext=Q.q}
+ else{const sNow=st(CARDS[Q.i][1]);tag='<span class="pill">'+esc(TOPICS[CARDS[Q.i][0]])+'</span>'+(sNow.n===0&&S.mode!=='surv'?' <span class="pill hot">New</span>':'')+(it.retry?' <span class="pill hot">Back again</span>':'');lab=Q.lab;qtext=Q.q}
+ const oc=S.combo>=10?'<span class="ocb">Overclock · 2x XP</span> ':'';
+ let top;
+ if(S.mode==='surv')top='<div class="tk"><span><span class="pill hot">Outage</span> Survived '+S.n+' · best '+P.hs+' '+tag+'</span><span>'+oc+'<span class="lives" aria-label="'+S.lives+' lives left">'+'<i></i>'.repeat(Math.max(0,S.lives))+'</span> <span class="combo">'+(S.combo>=3&&S.combo<10?'Combo x'+mult():'')+'</span></span></div><div class="meter tw"><div id="tbar" style="width:100%"></div></div>';
+ else top='<div class="tk"><span><span class="cnt">Ticket '+(S.done+1)+' of '+S.total+'</span> '+tag+'</span><span>'+oc+'Uptime '+S.uptime+'% <span class="combo">'+(S.combo>=3&&S.combo<10?'· Combo x'+mult():'')+'</span></span></div><div class="meter"><div style="width:'+Math.round(S.done/Math.max(1,S.total)*100)+'%"></div></div>';
+ $('panel').innerHTML=(S.mode==='shift'||S.mode==='surv'?'<div class="selrow" id="tselwrap">'+selrow()+'</div>':'')+top+extra+'<p class="qlab">'+esc(lab)+'</p><h3 class="q'+(Q.k==='chmod'?' mono':'')+'">'+esc(qtext)+'</h3><div id="area"></div><div id="after"></div>';bindSel();bindThink();area();
+ if(S.mode==='surv'){const sec=Q.k==='chmod'?Math.max(15,30-Math.floor(S.n/3)):Math.max(7,20-Math.floor(S.n/3));startTimer(sec)}}
+function startTimer(sec){stopTimer();const t0=performance.now(),end=sec*1000;let lastTick=99;
+ TM=setInterval(()=>{const left=end-(performance.now()-t0),bar=$('tbar');if(bar){bar.style.width=Math.max(0,left/end*100)+'%';bar.classList.toggle('low',left<3000)}
+  const s=Math.ceil(left/1000);if(left<3000&&s<lastTick){lastTick=s;snd('tick')}
+  if(left<=0){stopTimer();if(S&&!S.a)timeout()}},100)}
+function timeout(){const Q=S.q[S.pos].Q;if(Q.k==='chmod'){answer(false,'(time ran out)',true);return}const ans=ansOf(Q);document.querySelectorAll('.opt').forEach((b,j)=>{if(Q.opts[j]===ans)b.classList.add('right')});answer(false,'(time ran out)',true)}
+function lifebar(Q){if(S.a||Q.k==='chmod')return'';const f=P.inv.fifty,sh=P.inv.shield;if(!f&&!sh&&!S.shield)return'';
+ return '<div class="lifes">'+(Q.gone?'':'<button class="lf" data-lf="fifty"'+(f?'':' aria-disabled="true"')+'>50/50 <span>'+f+'</span></button>')+(S.shield?'<span class="pill hot">Shield active</span>':'<button class="lf" data-lf="shield"'+(sh?'':' aria-disabled="true"')+'>Combo shield <span>'+sh+'</span></button>')+'</div>'}
+function useLife(k){const Q=S.q[S.pos].Q;if(S.a)return;
+ if(k==='fifty'){if(!P.inv.fifty||Q.gone)return;const ans=ansOf(Q);const wrong=shuf(Q.opts.map((o,j)=>j).filter(j=>Q.opts[j]!==ans));Q.gone=new Set(wrong.slice(0,Math.floor(Q.opts.length/2)));P.inv.fifty--}
+ else{if(!P.inv.shield||S.shield)return;S.shield=true;P.inv.shield--}
+ snd('tick');saveSoon();area()}
+function area(){const Q=S.q[S.pos].Q,A=$('area');
+ if(Q.k==='chmod'){A.innerHTML='<input class="txt" id="tx" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+esc(Q.hint)+'" aria-label="Your answer"><div class="err" id="er"></div><button class="primary" id="ck">Check</button>';
+  const tx=$('tx');tx.focus();tx.oninput=()=>$('er').textContent='';tx.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();check()}};$('ck').onclick=check;return}
+ if(!S.shown){A.innerHTML='<p class="muted" style="margin:0 0 10px">Say the answer in your head. How sure are you?</p><div class="bets">'+BETS.map((b,k)=>'<button class="bet'+(k===2?' hi':'')+'" data-b="'+k+'"><kbd>'+(k+1)+'</kbd><span><b>'+b[0]+'</b><small>'+(b[1]?'Bet '+b[1]+' XP':'No bet')+'</small></span></button>').join('')+'</div>';
+  A.onclick=e=>{const b=e.target.closest('.bet');if(b)placeBet(+b.dataset.b)};A.querySelector('.bet').focus();return}
+ A.innerHTML=(S.bet!=null&&BETS[S.bet][1]?'<p class="small" style="margin:0 0 8px;color:var(--pinkink)">'+BETS[S.bet][1]+' XP on the line</p>':'')+Q.opts.map((o,k)=>Q.gone&&Q.gone.has(k)?'<button class="opt gone" tabindex="-1" aria-hidden="true"><kbd>'+(k+1)+'</kbd><span>'+esc(o)+'</span></button>':'<button class="opt" data-k="'+k+'"><kbd>'+(k+1)+'</kbd><span>'+esc(o)+'</span></button>').join('')+lifebar(Q);
+ A.onclick=e=>{const l=e.target.closest('.lf');if(l){useLife(l.dataset.lf);return}const b=e.target.closest('.opt');if(b&&b.dataset.k!=null&&!S.a)choose(+b.dataset.k)}}
+function placeBet(k){S.bet=k;S.shown=true;area()}
+function check(){if(S.a)return;const v=$('tx').value;if(!v.trim()){$('er').textContent='Type an answer first.';return}const Q=S.q[S.pos].Q;answer(Q.ok(v),v)}
+function choose(k){const Q=S.q[S.pos].Q;if(Q.gone&&Q.gone.has(k))return;const ans=ansOf(Q);const ok=Q.opts[k]===ans;document.querySelectorAll('.opt').forEach((b,j)=>{if(Q.opts[j]===ans)b.classList.add('right');else if(j===k)b.classList.add('wrong')});answer(ok,Q.opts[k])}
+function answer(ok,given,timedOut){stopTimer();const it=S.q[S.pos],Q=it.Q,t=today(),surv=S.mode==='surv';S.a={ok,given};
+ let gain=0,note='',lev=false,betTxt='',loot='',shielded=false,dead=false,big=false;
+ const wasOC=S.combo>=10;
+ if(ok){S.combo++;S.best=Math.max(S.best,S.combo);S.uptime=Math.min(100,S.uptime+2);if(S.combo===10){snd('oc');toast('Overclock! Double XP until you miss.');big=true}}
+ else if(S.shield){S.shield=false;shielded=true}
+ else{S.combo=0;S.uptime=Math.max(0,S.uptime-7)}
+ if(Q.k==='card'){const key=CARDS[Q.i][1],s=Object.assign({},st(key));
+  if(surv){if(ok)gain=gainFor(12+Math.floor(S.n/5)*2);else if(s.n>0){s.d=t;P.c[key]=s;if(!S.missed.includes(Q.i))S.missed.push(Q.i);note='It’s back in your review queue for your next shift.'}else if(!S.missed.includes(Q.i))S.missed.push(Q.i)}
+  else{const first=!S.tries[key];S.tries[key]=(S.tries[key]||0)+1;s.n++;
+   if(ok){gain=gainFor(10+s.b*3);if(first&&(s.d<=t||s.b===0)){const was=s.b;s.b=Math.min(5,s.b+1);s.d=t+INT[s.b];if(s.b>was){S.promoted++;S.lit.add(Q.i);lev=true;note='Moved to level '+s.b+'. Next review in '+INT[s.b]+' day'+(INT[s.b]>1?'s':'')+'.';if(s.b===5){S.mastered++;note='Mastered! It will check back in 16 days.';big=true;snd('master');burst()}}}else if(!first){s.b=Math.max(1,s.b);s.d=t+1;note='Recovered. You’ll see it again tomorrow.'}else note='Not due yet, so this one is bonus practice.'}
+   else{s.w++;s.b=1;s.d=t;if(!S.missed.includes(Q.i))S.missed.push(Q.i);const conf=S.bet===2;if((S.tries[key]||0)<3){S.q.splice(Math.min(S.pos+(conf?2:4),S.q.length),0,{k:'card',i:Q.i,retry:true});S.total++}
+    note=conf?'Confident miss. These are the corrections that stick best: read it once more, out loud if you can. It’s coming right back.':'It’ll come back in a few tickets.';if(conf)S.conf++}
+   P.c[key]=s;if(first){S.graded++;if(ok)S.right++}
+   if(S.bet!=null){P.cal[S.bet][1]++;if(ok)P.cal[S.bet][0]++;const amt=BETS[S.bet][1];if(amt){if(ok){gain+=amt;betTxt=' (includes your '+amt+' XP bet)'}else{const lost=Math.min(amt,P.xp);P.xp-=lost;S.xpGain-=lost;betTxt=lost?' You lost your '+lost+' XP bet.':''}}}}}
+ else if(Q.k==='chmod'){chm(Q,ok);if(ok)gain=gainFor(20);if(!surv){S.graded++;if(ok)S.right++;if(!ok){it.needsFix=true;if(!it.retry){S.q.splice(Math.min(S.pos+4,S.q.length),0,Object.assign(chmodQ(),{retry:true}));S.total++}note='Quick fix-it drill next, then another chmod ticket in a few.'}}}
+ else{if(ok){gain=gainFor(15);Q.right++}S.graded++;if(ok)S.right++}
+ if(ok){const cr=surv?3:Q.k==='card'?2:3;P.cr+=cr;S.crGain+=cr}
+ if(surv){if(ok){S.n++;if(S.n%7===0){const k=pick(['fifty','shield','life']);P.inv[k]++;toast('Pickup: +1 '+ITEMS[k].n)}}
+  else if(!shielded){S.lives--;if(S.lives<=0&&P.inv.life>0){P.inv.life--;S.lives=1;toast('Backup generator kicked in. One more life!')}dead=S.lives<=0}}
+ if(ok&&!big&&Math.random()<(wasOC||S.combo>=10?.2:.08)){loot=crate();S.crates.push(loot)}
+ if(ok&&!loot&&!big)snd('ok');if(!ok)snd('no');
+ S.xpGain+=gain;P.xp+=gain;
+ let detail;
+ if(Q.k==='card'){const c=CARDS[Q.i];detail='<b>'+esc(c[1])+'</b>: '+esc(c[2])}
+ else if(Q.k==='chmod')detail=esc(Q.why);
+ else{const sp=Q.e.s[Q.step];detail=(ok?'':'Best answer: <b>'+esc(sp[1][0])+'</b><br>')+esc(sp[2])}
+ const last=Q.k!=='esc'||Q.step===Q.e.s.length-1;
+ if(Q.k==='esc'&&last){const prev=P.esc[Q.e.id]||0;P.esc[Q.e.id]=Math.max(prev,Q.right);S.escs.push([Q.e.t,Q.right,Q.e.s.length]);note='Escalation closed: '+Q.right+' of '+Q.e.s.length+' steps right.'}
+ if(last)S.done++;
+ if(shielded)note=(note?note+' ':'')+'Your combo shield absorbed the miss'+(surv?' and saved a life.':'.');
+ let head=ok?(Q.k==='esc'&&!last?'Good call. +':'Ticket closed. +')+gain+' XP'+betTxt:(timedOut?'Out of time.':'Not quite.')+(Q.k==='chmod'?' Answer: <span class="mono">'+esc(Q.ans)+'</span>':'')+betTxt;
+ const nxLabel=it.needsFix&&!it.fixed?'Fix it: 3 quick reps':dead?'See the outage report':Q.k==='esc'&&!last?'Next step':'Next ticket';
+ $('after').innerHTML='<div class="fb '+(ok?'ok':'no')+'"><b>'+head+'</b><div style="margin-top:4px">'+detail+'</div>'+(note?'<div class="small" style="margin-top:6px;opacity:.85">'+esc(note)+'</div>':'')+'</div>'+
+ (loot?'<div class="crate"><b>Loot crate!</b> You got '+esc(loot)+'.</div>':'')+
+ '<div id="sr"></div><div class="row"><button class="primary" id="nx">'+nxLabel+' (Enter)</button>'+(SAMPLE?'<button id="ask">Ask the senior tech</button>':'')+'</div>';
+ if($('ck'))$('ck').remove();if($('tx'))$('tx').readOnly=true;const lf=document.querySelector('.lifes');if(lf)lf.remove();
+ document.body.classList.toggle('oc',S.combo>=10);
+ $('nx').onclick=next;if($('ask'))$('ask').onclick=askTech;$('nx').focus();drawRack(lev?new Set([Q.i]):null);header();if(lev)checkDC();saveSoon()}
+function next(){const it=S.q[S.pos],Q=it.Q;if(it.needsFix&&!it.fixed&&S.mode!=='surv'){it.fixed=true;startFix(Object.assign({},Q),()=>{S.pos++;ticket()});return}if(Q&&Q.k==='esc'&&Q.step<Q.e.s.length-1){Q.step++;ticket();return}
+ if(S.mode==='surv'){if(S.lives<=0)return survReport();S.q.push(survNext());S.pos++;ticket();return}S.pos++;ticket()}
+function techPrompt(){const it=S.q[S.pos],Q=it.Q,ok=S.a.ok,g=S.a.given;let ctx;
+ if(Q.k==='card'){const c=CARDS[Q.i];ctx='Flashcard topic: '+TOPICS[c[0]]+'\nTerm: '+c[1]+'\nCorrect meaning: '+c[2]+'\nThe question showed: '+Q.q+'\nThey picked: '+g}
+ else if(Q.k==='chmod')ctx='Linux chmod conversion question: '+Q.q+'\nCorrect answer: '+Q.ans+'\nThey typed: '+g+'\nWorking: '+Q.why;
+ else{const sp=Q.e.s[Q.step];ctx='Troubleshooting scenario: '+Q.e.t+'. '+Q.e.c+'\nStep question: '+sp[0]+'\nBest answer: '+sp[1][0]+'\nWhy: '+sp[2]+'\nThey picked: '+g}
+ return 'You are a friendly, plain-spoken senior IT help desk tech coaching a newer tech who is studying entry-level IT support and Linux basics. They just got this '+(ok?'right, but want it to really stick':'wrong')+'.\n\n'+ctx+'\n\nIn under 120 words: explain the idea simply'+(ok?'':' and why their pick was off')+', give one memorable trick or analogy to remember it, and one quick real-world example from help desk work. Write plain text in short paragraphs. No markdown, no headings, no bullet symbols.'}
+async function askTech(){const b=$('ask'),box=$('sr');if(!b||!SAMPLE)return;b.disabled=true;box.className='sr';box.textContent='The senior tech is thinking…';
+ ctl=new AbortController();const my=ctl;
+ try{const r=await SAMPLE(techPrompt(),{modelTier:'quick',signal:my.signal,onText:({text})=>{box.textContent=text.replace(/\*\*/g,'')}});box.textContent=r.text.replace(/\*\*/g,'');b.remove()}
+ catch(e){if(e&&e.code==='cancelled')return;box.textContent=e&&e.text?e.text:'';const msg=document.createElement('div');msg.className='small';msg.style.marginTop='6px';
+  if(e&&['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed'].includes(e.code)){SAMPLE=null;msg.textContent='The senior tech isn’t available here.';b.remove()}
+  else{msg.textContent=e&&e.code==='rate_limited'?'The senior tech is swamped. Try again in a bit.':'Couldn’t reach the senior tech. Try again.';b.disabled=false}
+  box.appendChild(msg)}}
+function missedList(title){return S.missed.length?'<p style="margin:12px 0 8px;font-weight:600">'+title+'</p>'+S.missed.slice(0,8).map(i=>'<div style="border-top:1.5px solid var(--line);padding:8px 0;font-size:15px"><b>'+esc(CARDS[i][1])+'</b><div class="muted">'+esc(CARDS[i][2])+'</div></div>').join(''):''}
+function report(){const t=today();bumpStreak();P.shifts++;
+ const acc=Math.round(S.right/Math.max(1,S.graded)*100);let bonus='';
+ if(S.mode==='shift'){P.cr+=20;S.crGain+=20;if(S.graded>=5&&acc>=80){bonus=crate();S.crates.push(bonus)}}
+ save();header();drawRack(S.lit);document.body.classList.remove('oc');
+ const tom=CARDS.filter(c=>{const s=st(c[1]);return s.n>0&&s.d<=t+1&&s.d>t}).length;
+ $('panel').innerHTML='<p class="qlab">End of shift report</p><h2 style="font-size:clamp(28px,3.4vw,40px);margin:4px 0 6px">'+(acc>=90?'Flawless shift.':acc>=70?'Solid shift.':'Rough night, but that’s how it sticks.')+'</h2>'+
+ '<div class="duegrid"><div class="dg"><b>'+acc+'%</b><span>first-try accuracy</span></div><div class="dg"><b>'+(S.xpGain>=0?'+':'')+S.xpGain+'</b><span>XP earned</span></div><div class="dg"><b>+'+S.crGain+'</b><span>credits</span></div><div class="dg"><b>'+S.best+'</b><span>best combo</span></div><div class="dg"><b>'+S.promoted+'</b><span>cards leveled up</span></div><div class="dg"><b>'+tom+'</b><span>due tomorrow</span></div></div>'+
+ (bonus?'<div class="crate"><b>Shift bonus crate</b> for 80%+ accuracy: you got '+esc(bonus)+'.</div>':'')+
+ (S.escs.length?'<p style="margin:10px 0 6px;font-weight:600">Escalations</p>'+S.escs.map(e=>'<div class="small" style="padding:4px 0">'+esc(e[0])+': '+e[1]+' of '+e[2]+' steps right</div>').join(''):'')+
+ (calLine()?'<p class="small muted" style="margin:10px 0">'+calLine()+(S.conf?' This shift you had '+S.conf+' confident miss'+(S.conf>1?'es':'')+', so expect '+(S.conf>1?'those':'that one')+' to stick now.':'')+'</p>':'')+
+ missedList('Worth another look')+
+ '<div class="row" style="margin-top:14px"><button class="primary" id="ag">Another shift</button><button class="hot" id="sv">Outage survival</button><button id="hm">Back to the console</button></div><p class="save" id="save"></p>';showSave();
+ $('ag').onclick=()=>startShift('shift');$('sv').onclick=startSurv;$('hm').onclick=home;S=null;$('main').classList.remove('playing');$('ag').focus()}
+function survReport(){stopTimer();bumpStreak();const n=S.n,hs=n>P.hs;if(hs){P.hs=n;burst();snd('master')}
+ save();header();document.body.classList.remove('oc');
+ $('panel').innerHTML='<p class="qlab">Outage report</p><h2 style="font-size:clamp(30px,3.6vw,44px);margin:4px 0 6px">'+(hs?'New high score: '+n+'!':'The outage got you at '+n+'.')+'</h2>'+
+ '<p class="muted" style="margin:0 0 4px">'+(hs?'That’s your best run yet.':'Your best is '+P.hs+'. '+(P.hs-n<=3?'So close.':'Run it back.'))+'</p>'+
+ '<div class="duegrid"><div class="dg"><b>'+n+'</b><span>tickets survived</span></div><div class="dg"><b>'+S.best+'</b><span>best combo</span></div><div class="dg"><b>+'+S.xpGain+'</b><span>XP earned</span></div><div class="dg"><b>+'+S.crGain+'</b><span>credits</span></div><div class="dg"><b>'+P.inv.life+'</b><span>generators left</span></div><div class="dg"><b>'+S.crates.length+'</b><span>crates found</span></div></div>'+
+ missedList('These are back in your review queue')+
+ '<div class="row" style="margin-top:14px"><button class="primary" id="rb">Run it back</button><button id="shop2">Tech shop</button><button id="hm">Back to the console</button></div><p class="save" id="save"></p>';showSave();
+ $('rb').onclick=startSurv;$('shop2').onclick=()=>shop();$('hm').onclick=home;S=null;$('main').classList.remove('playing');$('rb').focus()}
+document.addEventListener('keydown',e=>{if(!S||S.mode==='boot'||S.fix||e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||(e.target.closest&&e.target.closest('.dd')))return;const pp=$('ddp');if(pp&&!pp.hidden)return;const it=S.q[S.pos];if(!it||!it.Q)return;
+ if(S.a){if(e.key==='Enter'){e.preventDefault();next()}return}
+ const n=parseInt(e.key,10);
+ if(!S.shown){if(n>=1&&n<=3){e.preventDefault();placeBet(n-1)}else if(e.key===' '){e.preventDefault();placeBet(1)}return}
+ if(it.Q.k!=='chmod'&&n>=1&&n<=it.Q.opts.length)choose(n-1)});
+
+async function boot(){const ls=lsGet();if(ls&&ls.c)P=merge(ls);where=ls?'local':'none';
+ if(window.claude&&claude.use){claude.use('sample').then(s=>{if(s){SAMPLE=s}}).catch(()=>{});
+  const timer=new Promise(r=>setTimeout(()=>r(null),10000));
+  try{const got=await Promise.race([(async()=>{const user=await claude.use('user');const db=await claude.use('db');if(!user||!db)return null;const id=await user.id();if(!id)return null;const ref=db.doc('data/users/'+id+'/progress');const snap=await ref.get();return{ref,snap}})(),timer]);
+   if(got){dbRef=got.ref;where='account';const d=got.snap.exists?got.snap.data():null;if(d&&d.c){const loc=ls&&ls.xp>(d.xp||0)?ls:d;P=merge(loc)}}}catch(e){dbRef=null}}
+ P.dc=Math.max(P.dc||0,dcIdx(counts().m));
+ if(!S){drawRack();home()}else{header();showSave()}}
+drawRack();header();home();boot();
+}
+</script>
+</body>
+</html>
