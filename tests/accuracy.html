@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>QuickQuiz accuracy tests</title>
+<style>
+body{max-width:46rem;margin:3rem auto;padding:0 1rem;font:16px system-ui;color:#eee;background:#202329}
+li{margin:.6rem 0;overflow-wrap:anywhere} .ok{color:#9ce2b7} .bad{color:#ff9898}
+iframe{position:fixed;top:0;left:-2000px;width:1366px;height:800px;border:none}
+</style>
+<h1>QuickQuiz accuracy tests</h1>
+<p>Run a local web server from the repository root and open this page. Each group uses a fresh frame with in-memory progress and simulated inputs.</p>
+<ol id="results"></ol>
+<strong id="status">Running…</strong>
+<script>
+// From the repository root, use python3 -m http.server 8080 --bind 127.0.0.1
+// Then open http://127.0.0.1:8080/tests/accuracy.html
+const suites = {
+  async cards() {
+    assert($('go')&&$('ref')&&$('net')&&$('sprint'),'home');
+    eq(TOPICS.length,9,'topics');eq(CARDS.length,362,'cards');
+    eq(new Set(CARDS.map(c=>c[1])).size,362,'legacy keys');
+    eq(new Set(CARDS.map((c,i)=>label(i))).size,362,'labels');
+    eq(new Set(CARDS.map(c=>c[2])).size,362,'definitions');
+    eq(new Set(guides).size,362,'distinct guides');
+    eq(document.querySelectorAll('.led').length,362,'rack');
+    P.sound=false;P.think=false;
+    const draw=drawRack,stats=header,store=saveSoon;drawRack=header=saveSoon=burst=toast=()=>{};
+    for(const [i,[t,k,v]] of CARDS.entries()){
+     assert(guides[i].length>45,'guide '+i);
+     assert(TOPICS[t]&&typeof k==='string'&&typeof v==='string','valid card '+i);
+     for(const b of [0,2,3,5]){
+       P.c[k]={n:b,w:0,b,d:0};
+       S=newS({q:[{k:'card',i}],total:1});
+       const q=makeQ(S.q[0]);
+       eq(q.rev,b>=2,'recall direction');
+       eq(q.opts.length,b>=3?6:4,'level options');
+       eq(new Set(q.opts).size,q.opts.length,'distinct choices');
+       eq(q.opts.filter(x=>x===(q.rev?label(i):clue(i))).length,1,'one right option');
+       eq(q.ans,q.rev?label(i):clue(i),'key');
+       eq(q.q,q.rev?clue(i):label(i),'prompt');
+       assert(q.opts.every(s=>!/[<>]script|undefined|NaN/.test(s)),'clean text');
+       if(b!==0&&b!==3)continue;
+       for(const ok of [true,false]){
+        P.c[k]={n:b,w:0,b,d:0};S=newS({q:[{k:'card',i}],total:1});
+        ticket();const shown=S.q[0].Q;
+        const option=shown.opts.findIndex(x=>(x===shown.ans)===ok);
+        const btn=document.querySelector('.opt[data-k="'+option+'"]');btn.click();
+        eq(S.a.ok,ok,'feedback '+i);
+        assert($('after').textContent.includes(guides[i]),'how-to '+i);
+        eq(P.c[k].b,ok?b+1:1,'level '+i);
+        eq(S.graded,1,'first try');eq(S.right,Number(ok),'grade');
+        eq(S.q.length,ok?1:2,'retry');
+        const once=P.xp;choose(option);answer(true,'stale');eq(P.xp,once,'no double credit')
+       }
+     }
+    }
+    drawRack=draw;header=stats;saveSoon=store;
+    home();$('ref').click();eq(document.querySelectorAll('#results details').length,10,'guide page');
+    $('fwd').click();assert($('matches').innerText.includes('11–20'),'forward');
+    $('prev').click();$('search').value='421nonexistent';$('search').oninput();assert($('matches').innerText.includes('No cards'),'no match');
+    $('search').value='outlook';$('search').oninput();assert($('results').innerText.toLowerCase().includes('outlook'),'search');
+    $('hm').click();$('src').click();eq(document.querySelectorAll('#panel a').length,sources.length,'sources');
+    for(const a of document.querySelectorAll('#panel a'))assert(a.protocol==='https:'&&a.rel.includes('noopener'),'safe links')
+    eq(new Set(CARDS.map((_,i)=>clue(i))).size,362,'unique questions');
+    for(let i=253;i<=273;i++)for(const num of label(i).match(/\d+/g))assert(!(new RegExp('\\b'+num+'\\b')).test(clue(i)),'port exposed '+num);
+  },
+  async cases() {
+    P.sound=false;P.think=false;burst=toast=()=>{};
+    eq(ESC.length,14,'cases');eq(ESC.reduce((n,e)=>n+e.s.length,0),42,'steps');
+    for(const e of ESC){
+     assert(scenarioTopics[e.id].every(t=>TOPICS[t]),'scope');
+     eq(e.s.length,3,e.id+' size');
+     for(const correct of [false,true]){
+      S=newS({mode:'esc',total:1,q:[{k:'esc',e,step:0,right:0}]});ticket();
+      const prev=P.cr;
+      for(let j=0;j<e.s.length;j++){
+       const [question,opts,why]=e.s[j],card=S.q[0].Q;
+       eq(card.step,j,'step index');eq(card.optStep,j,'shuffle step');eq(ansOf(card),opts[0],'right key');
+       assert($('panel').textContent.includes(question),'visible prompt');
+       eq(new Set(card.opts).size,4,'unique');
+       assert(why.length>=60,'explanation '+e.id);
+       const opt=card.opts.findIndex(x=>(x===opts[0])===correct);
+       document.querySelector('[data-k="'+opt+'"]').click();
+       eq(S.right,correct?j+1:0,'step credit');eq(S.graded,j+1,'graded');eq(S.done,j===2?1:0,'only final closes');
+       assert($('after').textContent.includes(why),'feedback');assert($('after').textContent.includes(opts[0])||correct,'correction');
+       if(j===2)eq(S.crGain,P.cr-prev,'credits with loot');
+       $('nx').click()
+      }
+      assert(!S,'finished');eq(P.esc[e.id],correct?3:0,'best');
+      if(!correct)assert($('panel').textContent.includes(e.s[0][2]),'missed steps');
+      $('ag').click();eq(S.mode,'esc','same mode');$('leave').click()
+     }
+    }
+    eq(Object.keys(P.esc).length,14,'saved');assert($('escb').innerText.includes('14/14 perfect'),'perfect tally');
+    eq(ESC.find(e=>e.id==='perm').s[2][1][0],'chmod u+x backup.sh','least privilege');
+    assert(ESC.find(e=>e.id==='outlook').s[2][1][0].includes('unsynced'),'data safety');
+    assert(ESC.find(e=>e.id==='gpo').s[2][1][0].includes('user placement'),'GPO scope');
+    assert(ESC.find(e=>e.id==='subnet').s[2][2].includes('filtering'),'trace caveat');
+  },
+  async permissions() {
+    P.sound=false;burst=toast=()=>{};
+    const codes=['---','--x','-w-','-wx','r--','r-x','rw-','rwx'];
+    for(let i=0;i<8;i++){
+     eq(sym(i),codes[i],'symbol');eq(fact('d:'+i).ans,codes[i],'decode');
+     eq(fact('r:'+i).ans,String(i),'reverse');assert(fcheck(fact('r:'+i),String(i)),'accept digit');
+     assert(!fcheck(fact('d:'+i),'d'+codes[i]),'reject type in triplet')
+    }
+    for(let i=0;i<512;i++){
+     const n=i.toString(8).padStart(3,'0'),m=[...n].map(t=>codes[+t]).join('');
+     const f=boss('o:'+n),r=boss('s:'+n);
+     eq(f.s,m,'mode');eq(r.ans,n,'digits');eq(f.ans,m,'bits');eq(r.s,m,'reverse bits');
+     for(const v of [m,'-'+m,'d'+m,m.match(/.../g).join(' ')])assert(f.ok(v),'valid '+v);
+     for(const v of ['!'+m,m+'!',m.slice(0,8),'0'+m,codes[(+n[0]+1)%8]+m.slice(3)])assert(!f.ok(v),'malformed '+v);
+     for(const v of [n,'0'+n])assert(r.ok(v),'valid octal');
+     for(const v of [n+'x','1'+n,'',n.slice(1)])assert(!r.ok(v),'reject '+v);
+     assert(exHTML(f).includes(m.slice(0,3)),'bits shown');
+     assert(validFact(f.id)&&validFact(r.id),'persistence')
+    }
+    for(const [v] of [...PRESETS,...CMDS]){
+     const f=fact((v.length===3&&/^\d/.test(v)?'p':'c')+':'+v);
+     assert(fcheck(f,v)&&validFact(f.id),'valid preset '+v);assert(exHTML(f).length>20,'worked example')
+    }
+    for(const v of ['u+X','U+x','u +x','a+x'])assert(!fcheck(fact('c:u+x'),v),'exact scope '+v);
+    assert(!fcheck(fact('c:a+r'),'+r'),'umask');assert(fcheck(fact('c:a+r'),'oug+r'),'explicit classes');
+    assert(fcheck(fact('c:o='),'o-wrx'),'permutations');
+    for(let i=0;i<80;i++){const ids=bootPick();eq(new Set(ids).size,8,'unique bootcamp');assert(ids.every(validFact),'valid facts')}
+    const type=x=>{$('fx_in').value=x;$('fx_ck').click()};
+    startBoot();const id=S.bq[0],item=S.items[id];
+    $('bt_help').click();eq(S.fix.step,0,'show');type('wrong');eq(S.fix.step,0,'bad copy');type(item.f.ans);eq(S.fix.step,1,'gap');type(item.f.ans);eq(S.fix.step,2,'memory');type('no');eq(S.fix.step,0,'loop');
+    for(let j=0;j<3;j++)type(item.f.ans);eq(P.xp,0,'no guided XP');eq(P.chm,{},'no guided credit');assert(S.bq.includes(id),'still due');
+    const bad=S.bq[0];$('bt_in').value='no';$('bt_ck').click();eq(S.items[bad].need,3,'three for miss');
+    $('bt_nx').click();for(let j=0;j<3;j++)type(S.fix.f.ans);
+    let n=0;
+    while(S&&n++<30){$('bt_in').value=S.items[S.bq[0]].f.ans;$('bt_ck').click();$('bt_nx').click()}
+    eq(n,17,'bootcamp answer count');eq(P.chm[bad],{ok:3,miss:1},'relearn');
+    home();S=newS({q:[boss('o:421')],total:1,mode:'chmod'});ticket();
+    $('tx').value='wrong';$('ck').click();eq(S.graded,1,'boss grade');eq(S.q[1].id,'o:421','exact boss retry');$('nx').click();for(let j=0;j<3;j++)type('r---w---x');
+    eq(S.pos,1,'retry position');$('tx').value='r---w---x';$('ck').click();eq(S.graded,1,'no grade inflation');eq(S.right,0,'first miss remains');$('nx').click();
+    assert($('panel').innerText.includes('0%'),'report grade');$('ag').click();eq(S.mode,'chmod','restart');$('leave').click()
+  },
+  async subnets() {
+    P.sound=false;
+    const ip=n=>n.split('.').reduce((a,d)=>a*256+Number(d),0);
+    for(let p=0;p<=32;p++){
+     const mask='1'.repeat(p)+'0'.repeat(32-p),dotted=mask.match(/.{8}/g).map(t=>parseInt(t,2)).join('.');
+     for(const address of ['0.0.0.0','1.0.8.135','10.16.3.255','10.46.4.0','127.255.255.255','128.0.0.0','172.18.31.14','192.0.2.142','255.255.255.255']){
+      const x=ip(address),s=subnet(x,p),m=ip(dotted),bottom=(x&m)>>>0,top=(x|~m)>>>0,reserve=p<31?1:0;
+      eq(ipv4(x),address,'parse');eq(s.mask,dotted,'mask');eq(s.lo,bottom,'lo');eq(s.hi,top,'hi');
+      eq(s.size,top-bottom+1,'addresses');eq(s.first,bottom+reserve,'host lo');eq(s.last,top-reserve,'host hi');
+      eq(s.hosts,s.last-s.first+1,'host count');eq(s.bc,p<31?top:null,'broadcast');
+     }
+    }
+    const ex={p:26,ip:ip('192.0.2.142')};
+    for(const [k,v] of Object.entries({prefix:'/26',mask:'255.255.255.192',total:'64',hosts:'62',first:'192.0.2.129',last:'192.0.2.190',network:'192.0.2.128',broadcast:'192.0.2.191'})){
+     const f=makeNet(k,0,ex);eq(f.ans,v,k);assert(netCheck(f,v),'check '+k);assert(!netCheck(f,v+'abc'),'invalid '+k)
+    }
+    eq(makeNet('network',1,{p:20,ip:ip('10.8.31.6')}).ans,'10.8.16.0','third octet');
+    for(const [n,p] of [[2,30],[6,29],[7,28],[14,28],[15,27],[62,26],[63,25],[254,24],[255,23],[510,23],[511,22]])eq(makeNet('fit',2,{...ex,n}).ans,'/'+p,'right size '+n);
+    eq(makeNet('ptp',2,{p:31,ip:ip('192.0.2.9')}).ans,'192.0.2.8','/31');
+    eq(makeNet('single',2,{p:32,ip:ip('192.0.2.9')}).ans,'1','/32');
+    eq(makeNet('same',2,{...ex,other:ip('192.0.2.15')}).ans,'no','different');
+    eq(makeNet('same',2,{...ex,other:ip('192.0.2.180')}).ans,'yes','same');
+    for(const k of Object.keys(netNames))for(let i=0;i<40;i++){
+     const f=makeNet(k,i%3);assert(netCheck(f,f.ans),'accept');assert(!netCheck(f,'bad'),'reject');
+     assert(f.steps.length>=2&&f.steps.every(x=>x.length>12&&!/undefined|NaN/.test(x)),'how-to '+k);
+     assert(fadeOf(f)!==f.ans,'hide answer '+k)
+    }
+    $('net').click();assert($('panel').textContent.includes('192.0.2.142'),'worked example');
+    for(let i=0;i<3;i++){
+     document.querySelector('[data-pack="'+i+'"]').click();
+     const before=JSON.stringify(P);$('ipck').click();eq(JSON.stringify(P),before,'empty');
+     let n=0;
+     while(S&&n<25){
+      const f=S.f;
+      if(n===0){$('guideip').click();eq(JSON.stringify(P),before,'walkthrough unscored')}
+      else{$('ip').value=n===1?'wrong':f.ans;$('ipck').click()}
+      eq(S.a.ok,n>1,'graded');const past=P.xp;netAnswer(false);eq(P.xp,past,'no double');
+      assert($('network').textContent.includes(f.ans),'feedback');
+      $('nip').click();
+      if(n<2)for(let j=0;j<3;j++){
+       eq(S.fix.step,j,'step');$('fx_in').value=f.ans;$('fx_ck').click();eq(P.xp,past,'practice unscored')
+      }
+      n++
+     }
+     eq(n,10,'guided and missed each return once');eq(S,null,'finished');
+     assert($('panel').textContent.includes('6 / 7 independent'),'accurate grade');
+     $('moreip').click()
+    }
+    eq(Object.keys(P.sub).length,12,'all subnet skills tracked');
+    eq(merge(P).sub,P.sub,'transfer');$('hm').click()
+  },
+  async learning() {
+    P.sound=false;P.think=false;burst=toast=()=>{};
+    const d=today(),index=222,k=CARDS[index][1],session=()=>{S=newS({total:1,q:[{k:'card',i:index}]});ticket()};
+    function mark(ok){const q=S.q[S.pos].Q;choose(q.opts.findIndex(x=>(x===q.ans)===ok))}
+    for(let b=0;b<=5;b++){
+     P.c[k]={b,n:b,d,w:0};session();mark(true);const after=Math.min(5,b+1);
+     eq(P.c[k].b,after,'promote when due');eq(P.c[k].d,d+[0,1,2,4,8,16][after],'review gap');
+     eq(S.mastered,b===4?1:0,'master once');session();mark(true);eq(S.promoted,0,'extra protected');
+     eq(P.c[k].d,d+INT[after],'extra practice leaves date')
+    }
+    P.think=true;session();assert(!S.shown,'hidden');
+    placeBet(2);mark(false);eq(S.conf,1,'confidence miss');eq(P.c[k].d,d,'still due');eq(P.c[k].b,1,'demoted');
+    next();placeBet(2);mark(true);eq(P.c[k].d,d+1,'recover');eq(P.c[k].b,1,'no promotion');eq(P.cal[2],[0,1],'retries excluded');
+    eq(S.graded,1,'one answer');eq(S.right,0,'first wrong');eq(S.done,2,'both attempted');next();assert(!S,'report');assert($('panel').textContent.includes('0%'),'grade visible');
+    P.think=false;session();for(let j=0;j<3;j++){mark(false);if(j<2)next()}
+    eq(S.total,3,'retry limit');eq(P.c[k].d,d,'review due');next();session();mark(true);eq(P.c[k].b,1,'same-day reset blocked');eq(P.c[k].d,d+1,'scheduled');
+    P.lastDay=d-2;P.streak=11;eq(displayStreak(),0,'expired');bumpStreak();eq(displayStreak(),1,'restart');bumpStreak();eq(P.streak,1,'only once today');
+    P.lastDay=d-1;P.streak=4;bumpStreak();eq(P.streak,5,'streak continues');
+    P.c={};home();$('go').click();eq(S.q.filter(x=>x.k==='card').length,8,'new cap');
+    for(let t=0;t<TOPICS.length;t++){
+     home();$('ddb').click();document.querySelector('[data-only="'+t+'"]').click();eq(focusVal(),String(t),'filter');
+     startShift('shift');assert(S.q.every(eligible),'shift follows '+t);assert(S.q.filter(x=>x.k==='card').every(x=>CARDS[x.i][0]===t),'shift only selected');
+     startSurv();stopTimer();
+     for(let j=1;j<=18;j++){
+      const it=survNext();S.served++;assert(it.k==='chmod'?t===0:CARDS[it.i][0]===t,'survival follows '+t);S.q.push(it)
+     }
+    }
+    home();P.off=[];P.c={};startShift('shift');ddApply(new Set([5]));assert(S.q.every(eligible),'retarget active shift');assert(!S.q.some(x=>x.k==='chmod'),'remove chmod');
+    home();startSurv();stopTimer();eq(S.lives,3,'start lives');
+    const key=CARDS[S.q[0].i][1];timeout();eq(P.c[key].w,1,'new survival miss');eq(P.c[key].d,d,'due immediately');eq(S.lives,2,'life down');
+    next();stopTimer();useLife('shield');mark(false);eq(S.lives,2,'protect life');assert(!S.shield,'spent');
+    next();stopTimer();useLife('fifty');const q=S.q[S.pos].Q;
+    eq(q.gone.size,q.opts.length/2,'half removed');assert(!q.gone.has(q.opts.indexOf(q.ans)),'correct left');choose([...q.gone][0]);assert(!S.a,'hidden inert');mark(true);
+    P.inv.life=1;S.lives=1;next();timeout();eq(S.lives,1,'generator');eq(P.inv.life,0,'consumed');
+    next();timeout();eq(S.lives,0,'no lives');next();eq(S,null,'survival exit');eq(TM,null,'timer removed');
+    P=fresh();P.sound=false;P.think=false;P.inv.boost=2;session();const rng=Math.random;Math.random=()=>.99;mark(true);Math.random=rng;eq(S.xpGain,20,'boost');eq(P.inv.boost,1,'one boost');next();
+    P.c={};for(const [i,c] of CARDS.entries())P.c[c[1]]={b:5,d:d+16,n:5,w:0};
+    eq(counts(),{due:0,nw:0,m:362},'all mastered');eq(dcIdx(counts().m),4,'cloud');checkDC();let old=P.cr;checkDC();eq(P.cr,old,'no duplicate reward');
+    home();assert($('dcbar').textContent.includes('Every card mastered'),'rack complete');
+    P=fresh();P.think=false;P.sound=false;P.c[k]={b:4,d,n:4,w:0};session();useLife('fifty');mark(true);
+    eq(P.c[k].b,4,'assisted recall cannot demonstrate mastery');eq(P.c[k].d,d,'still due');eq(S.assists,1,'assist noted');next();assert($('panel').textContent.includes('assisted'),'report explains help');
+    P.inv.fifty=2;startShift('esc');const scenario=S.q[0].e.id;useLife('fifty');for(let i=0;i<3;i++){mark(true);if(i<2)next()}assert(!P.esc[scenario],'assisted case cannot unlock perfect');
+    startSurv();stopTimer();
+    for(let i=1;i<=18;i++){
+     const item=S.q[S.pos];eq(item.k,i%6===0?'chmod':'card','every sixth');
+     if(item.k==='chmod'){$('tx').value=item.ans;check()}else mark(true);
+     next();stopTimer();eq(S.q.length,1,'bounded queue')
+    }
+    home();
+  },
+  async recovery() {
+    P.sound=false;
+    const old={v:3,xp:455,cr:357,streak:3,lastDay:today(),shifts:6,hs:33,skin:'ocean',skins:['classic','ocean'],inv:{fifty:9,shield:2,life:3,boost:4},cal:[[4,6],[3,4],[2,6]],esc:{gpo:0,subnet:3},chm:{'c:u+x':{ok:3,miss:1},'o:421':{ok:1,miss:0}},c:{},off:[2,7],think:false,sound:false};
+    for(const [i,c] of CARDS.entries())old.c[c[1]]={b:i%5+1,d:today()+i%10,n:12,w:i%4};
+    localStorage.setItem(saveKey,JSON.stringify(old));await boot();
+    eq(P.c,old.c,'all legacy keys');eq(P.inv,old.inv,'inventory');eq(P.sub,{},'new subnet map');eq(P.v,4,'migration');eq(P.off,[2,7],'off');
+    P.sub.broadcast={ok:2,miss:4};saveSoon();const good=backupText(),stored=disk;
+    eq(merge(JSON.parse(stored)),P,'validated round trip');
+    const file=s=>({size:s.length,text:async()=>s}),wrap=a=>file(JSON.stringify({format:'quickquiz-progress',version:1,progress:a}));
+    backupPage();window.confirm=()=>true;
+    for(const mod of [{v:99},{xp:-1},{cr:'7'},{c:[]},{c:{bad:{b:4,n:7,w:2,d:54}}},{c:{chmod:{b:7,d:3,n:1,w:1}}},{inv:{boost:-1}},{skins:['xx']},{skin:'uv'},{sound:0},{off:[1,1]},{off:[9]},{off:[0,1,2,3,4,5,6,7,8]},{cal:[[9,0],[0,0],[0,0]]},{lastDay:-2},{chm:{'d:8':{ok:1,miss:0}}},{sub:{invalid:{ok:1,miss:1}}},{esc:{subnet:6}},{streak:4.8},{shifts:1e100},{hs:NaN}]){
+     assert(!await restoreProgress(wrap({...old,...mod})),'reject '+Object.keys(mod)[0]);eq(backupText().split('"progress":')[1],good.split('"progress":')[1],'state unchanged');eq(localStorage.getItem(saveKey),stored,'disk unchanged')
+    }
+    assert(!await restoreProgress(wrap({v:4,c:{},xp:0})),'truncated export');assert(!await restoreProgress(file('{')),'invalid JSON');assert(!await restoreProgress(file('{}')),'wrong format');
+    assert(!await restoreProgress({size:2e6}),'size');
+    window.confirm=()=>false;assert(!await restoreProgress(wrap(fresh())),'cancel');eq(disk,stored,'kept old');
+    window.confirm=()=>true;assert(await restoreProgress(wrap(fresh())),'confirmed');eq(P.xp,0,'new progress');eq(localStorage.getItem(safeKey),stored,'previous copy');backupPage();
+    assert(await restoreProgress(file(good)),'restore all');eq(P.xp,455,'xp');eq(P.sub.broadcast,{ok:2,miss:4},'subnet progress');eq(P.chm,old.chm,'chmod');eq(P.inv,old.inv,'restore inventory');
+    const set=localStorage.setItem;localStorage.setItem=()=>{throw new Error('quota')};P.xp+=1;saveSoon();assert($('warning').textContent.length>3,'save failure visible');localStorage.setItem=set;
+    localStorage.setItem(saveKey,'{malformed');P=fresh();await boot();saveSoon();eq(localStorage.getItem(saveKey),'{malformed','no clobber');assert(protectedSave,'protected mode');backupPage();assert(await restoreProgress(file(good)),'recover');eq(localStorage.getItem(safeKey),'{malformed','retained corrupt copy');
+    const rev=JSON.stringify({...P,xp:8888});localStorage.setItem(saveKey,rev);saveSoon();assert(conflict,'conflicting tab');eq(localStorage.getItem(saveKey),rev,'no overwrite');
+    backupPage();assert(!await restoreProgress(wrap(fresh())),'respect conflict');
+  },
+  async exercise() {
+    P.sound=false;burst=toast=()=>{};
+    const click=id=>{assert(!!$(id),'missing control '+id);$(id).click()};
+    const key=(id,k)=>$(id).dispatchEvent(new KeyboardEvent('keydown',{key:k,cancelable:true,bubbles:true}));
+    click('shop');eq($('shoperr').innerText,'','no event leaked');
+    for(const [k,v] of Object.entries(ITEMS)){
+     const orig=P.inv[k];P.cr=0;document.querySelector('[data-buy="'+k+'"]').click();eq(P.inv[k],orig,'no free gear');
+     P.cr=v.p;document.querySelector('[data-buy="'+k+'"]').click();eq(P.inv[k],orig+(k==='boost'?5:1),'purchase');eq(P.cr,0,'funds')
+    }
+    for(const k of Object.keys(SKINS)){
+     P.cr=150;const equip=()=>document.querySelector('[data-skin="'+k+'"]').click();equip();eq(P.skin,k,'theme');eq(P.cr,k==='classic'?150:0,'price');
+     const b=P.cr;equip();eq(P.cr,b,'no double price')
+    }
+    click('hm');click('ddb');click('ddall');click('ddok');assert(!$('ddp').hidden,'cannot select zero');click('ddx');eq(focusVal(),'all','cancel');
+    click('go');assert(!S.shown,'think first');key('panel','1');assert(S.shown,'show choices');
+    let q=S.q[0].Q;key('panel',String(q.opts.indexOf(q.ans)+1));assert(S.a.ok,'key choice');key('nx','Enter');eq(S.pos,1,'enter');
+    click('tt');assert(!P.think&&S.shown,'toggle immediately');click('leave');assert(!S,'exit');
+    P.c={};P.off=[];P.inv.boost=0;
+    for(let i=0;i<44;i++)P.c[CARDS[i][1]]={b:1,n:1,w:0,d:today()};
+    click('go');eq(S.q.filter(x=>x.k==='card').length,20,'cap');eq(S.q.filter(x=>x.k==='esc').length,2,'mixed');
+    let rounds=0;
+    while(S&&rounds++<60){
+     const q=S.q[S.pos].Q;
+     if(q.k==='chmod'){$('tx').value=q.ans;click('ck')}else choose(q.opts.indexOf(ansOf(q)));
+     assert(S.a.ok,'good result');click('nx')
+    }
+    assert(!S&&$('panel').innerText.includes('100%'),'finish perfect');click('hm');click('escb');eq(S.q.length,3,'escalation round');click('leave');
+    click('sprint');eq(S.q.length,10,'sprint size');click('leave');
+    click('net');netRound(0);click('guideip');click('nip');click('leave');assert(!S,'stop guided subnet');
+    click('chm');click('bt_help');click('leave');assert(!S,'stop guided chmod');click('surv');assert(TM,'timed');click('leave');eq(TM,null,'stop timer');
+  },
+  async layout() {
+    P.sound=false;burst=toast=()=>{};
+    const fr=window.frameElement,initial=fr.style.width;
+    const bad=[];
+    const checkPage=(key)=>{
+     const vw=document.documentElement.clientWidth,sw=document.documentElement.scrollWidth;
+     assert($('panel').innerText.length>20&&!/NaN|undefined|\[object/.test($('panel').innerText),'text '+key);
+     if(sw>vw+1)bad.push([key,vw,sw]);
+     const rect=id=>$(id).getBoundingClientRect(),box=rect('rackbox'),panel=rect('panel');
+     assert(matchMedia('(max-width:860px)').matches?box.top>=panel.bottom-1:box.right<=panel.left+1,'rack overlap '+key+vw);
+     const ids=Array.from(document.querySelectorAll('[id]'),el=>el.id);eq(ids.length,new Set(ids).size,'unique markup '+key);
+     for(const el of document.querySelectorAll('#panel button,#panel input,#panel select,#panel summary,#panel a')){
+      const b=el.getBoundingClientRect();
+      if(!b.width)continue;
+      if(b.left<-2||b.right>vw+2)bad.push([key,vw,el.id||el.tagName,b.left,b.right]);
+     }
+    };
+    for(const width of [320,360,390,520,640,768,860,861,980,1200,1440]){
+     fr.style.width=width+'px';void fr.offsetWidth;
+     assert(Math.abs(innerWidth-width)<=1,'viewport resized');
+     P.off=[];P.think=true;home();checkPage('home');$('ddb').click();checkPage('dropdown');$('ddx').click();
+     reference();$('search').value='dis';$('search').oninput();for(const d of document.querySelectorAll('details'))d.open=true;checkPage('guide');
+     backupPage();checkPage('save');sourcesPage();checkPage('refs');shop();checkPage('shop');startNet();document.querySelector('details').open=true;checkPage('net');
+     netRound(1);checkPage('subnet');netAnswer(true);checkPage('answer');$('nip').click();checkPage('worked');
+     startBoot();checkPage('boot');$('bt_help').click();checkPage('help');
+     for(const item of [{k:'card',i:121},boss('o:421'),{k:'esc',e:ESC[2],step:2,right:1}]){
+      S=newS({q:[item],total:1});ticket();checkPage('ticket '+item.k);
+      if(!S.shown)placeBet(2);checkPage('options '+item.k);
+      if(item.k==='chmod'){$('tx').value='invalid';check()}else choose(0);
+      checkPage('feedback '+item.k);
+     }
+     startSurv();stopTimer();checkPage('survival');home()
+    }
+    fr.style.width=initial;eq(bad.slice(0,5),[],'horizontal overflow')
+  },
+
+};
+async function runSuite(html, name, suite) {
+  const frame = document.createElement('iframe');
+  frame.title = name;
+  frame.setAttribute('aria-hidden','true');
+  const line = document.createElement('li');
+  document.getElementById('results').append(line);
+  line.textContent = name + ' …';
+  const init = function(){
+    const db = new Map();
+    Object.defineProperty(window, 'localStorage', {value:{
+      getItem:key=>db.get(key)??null, setItem:(key,value)=>db.set(key,String(value)),
+      removeItem:key=>db.delete(key),clear:()=>db.clear()
+    }});
+    window.errors = [];
+    window.addEventListener('error', e=>errors.push(e.message));
+    window.addEventListener('unhandledrejection', e=>errors.push(String(e.reason)));
+    window.checks=0;
+    window.assert=(value,reason)=>{if(!value)throw new Error(reason);checks++};
+    window.eq=(a,b,reason)=>assert(JSON.stringify(a)===JSON.stringify(b),
+      reason+' got '+JSON.stringify(a)+' expected '+JSON.stringify(b));
+  };
+  try {
+    const loaded = new Promise(resolve=>{frame.onload=resolve});
+    const bootstrap = '<script>('+init.toString()+')()<\/script>';
+    const run = 'window.runTests=async function()'+suite.toString().slice(suite.toString().indexOf('{'));
+    const code=html.replace(/<link[^>]*>/g,'').replace('<script>',()=>bootstrap+'<script>');
+    const end = code.lastIndexOf('\n}\n<\/script>');
+    if(end<0)throw Error('QuickQuiz block missing');
+    frame.srcdoc = code.slice(0,end)+'\n'+run+code.slice(end);
+    document.body.append(frame);
+    await loaded;
+    const w=frame.contentWindow;
+    if(w.errors.length)throw Error(w.errors.join(' / '));
+    await w.runTests();
+    await new Promise(resolve=>setTimeout(resolve,0));
+    if(w.errors.length)throw Error(w.errors.join(' / '));
+    line.textContent = name+' passed ('+w.checks+' checks)';
+    line.className='ok';
+    return w.checks;
+  } catch(error){
+    line.textContent=name+' failed. '+error.message;
+    line.className='bad';
+    console.error(name,String(error),error.stack);
+    return 0;
+  } finally {
+    frame.remove();
+  }
+}
+async function main(){
+  const response=await fetch('../index.html',{cache:'no-store'});
+  if(!response.ok)throw new Error('Unable to load index.html');
+  const html=await response.text();
+  let count=0,failed=0;
+  for(const [name,suite] of Object.entries(suites)){
+    const checks=await runSuite(html,name,suite);
+    count+=checks;
+    if(!checks)failed++;
+  }
+  document.getElementById('status').textContent=failed
+    ? failed+' groups failed.'
+    : 'All '+Object.keys(suites).length+' groups passed. '+count+' checks.';
+  document.documentElement.dataset.result=failed?'fail':'pass';
+}
+main().catch(error=>{
+  document.getElementById('status').textContent=error.message;
+  document.documentElement.dataset.result='fail';
+});
+</script>
+</html>
